@@ -673,6 +673,19 @@ button {
   margin: 0;
 }
 
+/* 行が多い表(6行以上): 余白を詰める */
+.orgtable.dense th,
+.orgtable.dense td {
+  min-width: 56px;
+  padding: 1px 4px;
+}
+
+.orgtable.dense td .fld {
+  min-height: 20px;
+  padding: 0 6px;
+  line-height: 1.1;
+}
+
 /* ========== 整理: 線分図 ========== */
 .bar {
   width: 100%;
@@ -779,6 +792,18 @@ button {
   background: var(--marker-soft);
 }
 
+.bar-under {
+  display: flex;
+  margin-top: 2px;
+  font-size: 15px;
+  text-align: center;
+}
+
+.bar-under > div > div {
+  display: inline-block;
+  margin: 0 3px;
+}
+
 /* ========== 整理: 言葉の式 ========== */
 .wline {
   display: flex;
@@ -821,6 +846,12 @@ button {
 
 .answerrow .gap {
   width: 12px;
+}
+
+/* 答えを1つずつ別の行にする問題 */
+.answerrow .brk {
+  flex-basis: 100%;
+  height: 0;
 }
 
 .hintbox {
@@ -1757,16 +1788,18 @@ function renderTokens(tokens, caret, showCaret, plain) {
 // 表・線分図の分数は、基本の大きさ(高さ28pxに合わせた大きさ)の1.25倍にする
 const FIT_HEIGHT = 28;
 const FRAC_SCALE = 1.25;
+const DENSE_FIT_HEIGHT = 28; // 行が多い表の分数
 
 function fitMath() {
   if (!mathReady()) {
     return;
   }
-  document.querySelectorAll('.orgtable .mj, .seg .mj, .bar-total .mj').forEach(function (el) {
+  document.querySelectorAll('.orgtable .mj, .bar .mj').forEach(function (el) {
     el.style.zoom = '';
     const h = el.offsetHeight;
-    if (h > FIT_HEIGHT) {
-      el.style.zoom = (FIT_HEIGHT / h) * FRAC_SCALE;
+    const fit = el.closest('.dense') ? DENSE_FIT_HEIGHT : FIT_HEIGHT;
+    if (h > fit) {
+      el.style.zoom = (fit / h) * FRAC_SCALE;
     }
   });
 }
@@ -2182,10 +2215,18 @@ function makeTsurukame(spec) {
         ]
       }[cid];
 
+      // 線分図の入力順: 全体 → 文字でおいた方 → もう片方
+      const lf = cid === 'b' ? ['kame', 'tsuru'] : ['tsuru', 'kame'];
+      const lineOrder = [
+        'totalCount', lf[0] + 'Count', lf[1] + 'Count',
+        'totalLegs', lf[0] + 'Legs', lf[1] + 'Legs'
+      ];
+
       return {
         cells: cells,
         table: table,
         bars: bars,
+        order: { line: lineOrder },
         wexprs: wexprs,
         wjudge: wjudge,
         equations: equations,
@@ -2350,12 +2391,12 @@ function makeKabusoku(spec) {
         return wGroup + 'は、(' + w[k - 1] + ')を(' + spec.perPhrase(p[k - 1]) + ')でわった数だよ。' + w[k - 1] + 'は「' + E['give' + k] + '」だったね。分数で書こう。';
       };
     }
-    hint.ex = function (k) { return spec.exTable[k - 1]; };
+    hint.ex = function (k) { return spec.exBar[k - 1]; };
     const names = kind === 'P' ? ['ppl', 'give', 'ex', 'tot'] : ['tot', 'ex', 'give', 'ppl'];
     const cells = {};
     names.forEach(function (name) {
       [1, 2].forEach(function (k) {
-        cells[name + k] = { kind: 'expr', ans: name === 'ex' ? sg[k - 1] : E[name + k], hint: hint[name](k) };
+        cells[name + k] = { kind: 'expr', ans: name === 'ex' ? String(m[k - 1]) : E[name + k], hint: hint[name](k) };
       });
     });
     return {
@@ -2787,7 +2828,7 @@ PROBLEMS['oitsuki-1'] = {
   id: 'oitsuki-1',
   typeId: 'oitsuki',
   no: 1,
-  text: '姉の|300m先を|妹が|歩いている。\n妹は|分速40mで|歩いていて、|7時ちょうどに|姉が|分速50mで|歩き始めたとき、\n姉が|妹に|追いつくのは|7時何分か。',
+  text: '姉の|300m先を|妹が|歩いている。|妹は|分速40mで|歩いていて、|7時ちょうどに|姉が|分速50mで\n歩き始めたとき、|姉が|妹に|追いつくのは|7時何分か。',
   asks: [{ label: '追いつくのは7時', bare: true, unit: '分', value: 30 }],
   others: [],
   xAnswers: { b: 1500, c: 1200 },
@@ -2857,9 +2898,9 @@ PROBLEMS['oitsuki-1'] = {
       },
       {
         title: '妹', inline: true, widthPct: 100, totalLabel: '道のり', total: 'dB',
-        parts: [{ label: OI_DIF, key: 'diff', w: 60, bg: 'var(--marker-soft)' }, { label: '', w: 40, bg: 'var(--main-soft)' }],
+        parts: [{ label: OI_DIF, key: 'diff', w: 45, bg: 'var(--marker-soft)' }, { label: '', w: 55, bg: 'var(--main-soft)' }],
         extra: { label: '速さ', key: 'vB', left: true },
-        bottom: { label: '時間', key: 'tB', offset: 60 }
+        bottom: { label: '時間', key: 'tB', offset: 45 }
       }
     ];
 
@@ -2942,6 +2983,1961 @@ PROBLEMS['oitsuki-1'] = {
       eqHint: eqHint,
       hints: hints
     };
+  }
+};
+
+// ---- 追いつき算 問題2: 父とAさん(先に歩いた時間12分) ----
+PROBLEMS['oitsuki-2'] = {
+  id: 'oitsuki-2',
+  typeId: 'oitsuki',
+  no: 2,
+  text: '父が|7時30分に|家を|出発し、|分速60mで|家から|2.5km離れた|駅に向かって|歩き始めた。\nAさんは|父の|忘れ物に|気づき、|7時42分に|家を|出発し、|分速90mで|追いかけ始めた。\nAさんが|父に|追いつくのは|何時何分か。|また、|駅まで|あと|何mの|地点か。',
+  asks: [
+    { label: '追いつくのは', bare: true, unit: '時', value: 8 },
+    { label: '', bare: true, unit: '分', value: 6 },
+    { label: '駅まであと', bare: true, unit: 'm', value: 340 }
+  ],
+  others: [],
+  xAnswers: { a: 24, b: 36, c: 2160 },
+  xMsg: function (cid) {
+    const m = {
+      a: 'xは「Aさんの歩いた時間」だよ。Aさんの出発時刻にxをたして、追いつく時刻を求めよう。',
+      b: 'xは「父の歩いた時間」だよ。Aさんの歩いた時間は、そこから12分ひいた時間だね。',
+      c: 'xは「道のり」だよ。道のりを速さでわって、Aさんの歩いた時間を求めよう。'
+    }[cid];
+    return '「解」と「答え」の組み合わせを確認しよう。\n' + m;
+  },
+  choices: [
+    { id: 'a', label: 'Aさんの歩いた時間をx分とおく' },
+    { id: 'b', label: '父の歩いた時間をx分とおく' },
+    { id: 'c', label: '2人の歩いた道のりをxmとおく' }
+  ],
+  comments: {
+    word: '言葉の式にすると、道のりや時間の関係をたしかめながら式をつくれるね。',
+    line: '線分図は、先に歩いた時間のぶんを目で確かめられるね。',
+    table: '表にすると、速さ・時間・道のりの関係がすっきり整理できるね。',
+    other: 'じっくり考えて答えを出せたね。整理すると、考えがまとまりやすくなるよ。'
+  },
+
+  plan: function (cid) {
+    const D = { a: ['90x', '60(x+12)'], b: ['90(x−12)', '60x'], c: ['x', 'x'] }[cid];
+    const T = { a: ['x', 'x+12'], b: ['x−12', 'x'], c: ['x÷90', 'x÷60'] }[cid];
+    const tHint = {
+      a: [
+        'Aさんの歩いた時間は、文字でおいた「x」だよ。',
+        '父はAさんより12分先に出発したよ。父の時間は、(Aさんの時間)＋(先に歩いた時間) で表そう。'
+      ],
+      b: [
+        'Aさんは父より12分あとに出発したよ。Aさんの時間は、(父の時間)−(先に歩いた時間) で表そう。',
+        '父の歩いた時間は、文字でおいた「x」だよ。'
+      ],
+      c: [
+        '時間は、(道のり)÷(速さ) で表すよ。Aさんの道のりは「x」、速さは90だったね。分数で書こう。',
+        '時間は、(道のり)÷(速さ) で表すよ。父の道のりは「x」、速さは60だったね。分数で書こう。'
+      ]
+    }[cid];
+    const dHint = {
+      a: [
+        '道のりは、(速さ) × (時間) で表すよ。Aさんの速さは90、時間は「x」だったね。',
+        '道のりは、(速さ) × (時間) で表すよ。父の速さは60、時間は「x+12」だったね。「60(x+12)」のようにかっこをつけて書こう。'
+      ],
+      b: [
+        '道のりは、(速さ) × (時間) で表すよ。Aさんの速さは90、時間は「x−12」だったね。「90(x−12)」のようにかっこをつけて書こう。',
+        '道のりは、(速さ) × (時間) で表すよ。父の速さは60、時間は「x」だったね。'
+      ],
+      c: [
+        '2人は同じ地点で出会うから、道のりは同じだよ。文字でおいた「x」だね。',
+        '2人は同じ地点で出会うから、道のりは同じだよ。文字でおいた「x」だね。'
+      ]
+    }[cid];
+
+    const cells = {
+      vA: { kind: 'expr', ans: '90', hint: 'Aさんの速さは、問題文の「分速90m」の90だよ。' },
+      vB: { kind: 'expr', ans: '60', hint: '父の速さは、問題文の「分速60m」の60だよ。' },
+      diff: { kind: 'expr', ans: '12', hint: '2人の時間の差は、父が出発した7時30分から、Aさんが出発した7時42分までの12分だよ。' },
+      dA: { kind: 'expr', ans: D[0], hint: dHint[0] },
+      dB: { kind: 'expr', ans: D[1], hint: dHint[1] },
+      tA: { kind: 'expr', ans: T[0], hint: tHint[0] },
+      tB: { kind: 'expr', ans: T[1], hint: tHint[1] }
+    };
+
+    const table = {
+      cols: cid === 'c' ? ['Aさん', '父', '差'] : ['Aさん', '父'],
+      rows: [
+        { label: '道のり(m)', keys: cid === 'c' ? ['dA', 'dB', null] : ['dA', 'dB'] },
+        { label: '速さ(m/分)', keys: cid === 'c' ? ['vA', 'vB', null] : ['vA', 'vB'] },
+        { label: '時間(分)', keys: cid === 'c' ? ['tA', 'tB', 'diff'] : ['tA', 'tB'] }
+      ]
+    };
+
+    const bars = [
+      {
+        title: '父', inline: true, widthPct: 100, totalLabel: '道のり', total: 'dB',
+        parts: [
+          { label: '先に歩いた時間12分', w: 45, bg: 'var(--marker-soft)' },
+          { label: '', w: 55, bg: 'var(--main-soft)' }
+        ],
+        extra: { label: '速さ', key: 'vB', left: true },
+        bottom: cid === 'a' ? { label: '時間', key: 'tB', offset: 45 } : { label: '時間', key: 'tB' }
+      },
+      {
+        title: 'Aさん', inline: true, widthPct: 100, totalLabel: '道のり', total: 'dA',
+        parts: [{ label: '', w: 100, bg: 'var(--main-soft)' }],
+        extra: { label: '速さ', key: 'vA', left: true },
+        bottom: { label: '時間', key: 'tA' }
+      }
+    ];
+
+    const order = {
+      table: cid === 'c'
+        ? ['vA', 'vB', 'dA', 'dB', 'tA', 'tB', 'diff']
+        : ['vA', 'vB', 'tA', 'tB', 'dA', 'dB'],
+      line: {
+        a: ['vA', 'tA', 'dA', 'vB', 'tB', 'dB'],
+        b: ['vB', 'tB', 'dB', 'vA', 'tA', 'dA'],
+        c: ['vB', 'dB', 'tB', 'vA', 'dA', 'tA']
+      }[cid]
+    };
+
+    // 言葉の式(equations と同じ順番で、同じ向きの式を並べる)
+    let accepts;
+    let wordHint;
+    let pool;
+    if (cid === 'c') {
+      const fB = wordFrac(['父の道のり'], ['父の速さ']);
+      const fA = wordFrac(['Aさんの道のり'], ['Aさんの速さ']);
+      const df = ['2人の時間の差'];
+      accepts = [
+        fB.concat(['−'], fA, ['='], df),
+        df.concat(['='], fB, ['−'], fA),
+        fB.concat(['='], fA, ['+'], df),
+        fA.concat(['+'], df, ['='], fB),
+        fA.concat(['='], fB, ['−'], df),
+        fB.concat(['−'], df, ['='], fA)
+      ];
+      pool = ['Aさんの道のり', '父の道のり', 'Aさんの速さ', '父の速さ', '2人の時間の差'];
+      wordHint = '時間に注目しよう。父はAさんより、2人の時間の差だけ長く歩くよ。時間は「道のり／速さ」だったね。「父の時間」「Aさんの時間」「2人の時間の差」の関係を、式にしよう。';
+    } else {
+      accepts = [
+        ['Aさんの道のり', '=', '父の道のり'],
+        ['父の道のり', '=', 'Aさんの道のり']
+      ];
+      pool = ['Aさんの道のり', '父の道のり', 'Aさんの時間', '父の時間'];
+      wordHint = '追いついたとき、2人は同じ地点にいるよ。「Aさんの道のり」と「父の道のり」の関係を、式にしよう。道のりは「速さ×時間」だったね。';
+    }
+
+    const equations = {
+      a: ['90x=60(x+12)', '60(x+12)=90x'],
+      b: ['90(x−12)=60x', '60x=90(x−12)'],
+      c: ['x÷60−x÷90=12', '12=x÷60−x÷90', 'x÷60=x÷90+12', 'x÷90+12=x÷60', 'x÷90=x÷60−12', 'x÷60−12=x÷90']
+    }[cid];
+    const eqOptions = {
+      a: ['90x=60(x+12)', '60(x+12)=90x', '90(x+12)=60x', '90x=60(x−12)', '90x=60x+12', '90x+60(x+12)=2500'],
+      b: ['90(x−12)=60x', '60x=90(x−12)', '90(x+12)=60x', '90x=60(x−12)', '90x−12=60x', '90(x−12)=60x+12'],
+      c: ['x÷60−x÷90=12', '12=x÷60−x÷90', 'x÷60=x÷90+12', 'x÷90+12=x÷60', 'x÷90=x÷60−12', 'x÷60−12=x÷90',
+        'x÷90−x÷60=12', 'x÷60+x÷90=12']
+    }[cid];
+    const eqHint = function (method) {
+      if (cid === 'c') {
+        return method === 'word'
+          ? '言葉の式の分数を、文字と数で書きかえよう。時間は「道のり／速さ」の分数、2人の時間の差は12だったね。'
+          : '時間に注目しよう。整理した「x/60」と「x/90」と、時間の差12の関係を式にするよ。';
+      }
+      return method === 'word'
+        ? '言葉の式を、文字と数で書きかえよう。道のりは(速さ)×(時間)で表したね。'
+        : '道のりに注目しよう。追いついたとき、整理した2人の道のりは等しいんだったね。';
+    };
+
+    const hints = {
+      a: [
+        'かっこをはずして(分配法則)、xの項と数の項をそれぞれ計算してみよう。',
+        '90x=60(x+12) → 90x=60x+720 → 30x=720',
+        'x=24。xはAさんの歩いた時間(分)。Aさんの出発時刻と歩いた時間から追いつく時刻を、Aさんの道のりから駅までの道のりを求めよう。'
+      ],
+      b: [
+        'かっこをはずして(分配法則)、xの項と数の項をそれぞれ計算してみよう。',
+        '90(x−12)=60x → 90x−1080=60x → 30x=1080',
+        'x=36。xは父の歩いた時間。Aさんの時間は 36−12=24分。Aさんの出発時刻と歩いた時間から追いつく時刻を、Aさんの道のりから駅までの道のりを求めよう。'
+      ],
+      c: [
+        '分数をなくすために、両辺に60と90の最小公倍数180をかけてみよう。',
+        'x/60−x/90=12 の両辺に180をかけると 3x−2x=2160。',
+        'x=2160。xは2人の歩いた道のり。道のりをAさんの速さ90でわって時間を求め、追いつく時刻と、駅までの道のりを求めよう。'
+      ]
+    }[cid];
+
+    return {
+      cells: cells,
+      cellsBy: { table: cells, line: cells },
+      table: table,
+      bars: bars,
+      order: order,
+      wexpr: { pool: pool, accepts: accepts, hint: wordHint },
+      equations: equations,
+      eqAny: true,
+      eqOptions: eqOptions,
+      eqHint: eqHint,
+      hints: hints
+    };
+  }
+};
+
+// ---- 追いつき算 問題3: AさんとBさん(途中で速さを変える) ----
+PROBLEMS['oitsuki-3'] = {
+  id: 'oitsuki-3',
+  typeId: 'oitsuki',
+  no: 3,
+  text: 'AさんとBさんは|学校から|駅に|向かった。|午後4時23分に|Aさんは|分速60mで|学校を|出発し|歩き始めた。|一方、|Bさんは、|午後4時30分に|分速150mで|学校を|出発し|自転車を|こぎ始め、|同じ時刻から|Aさんは|速さを|分速90mに|変えた。|その結果、|2人は|同時に|駅に|到着した。\n2人が|駅に|到着した|時刻は|何時何分か。|また、|学校と駅の道のりは|何mか。',
+  asks: [
+    { label: '到着は午後', bare: true, unit: '時', value: 4 },
+    { label: '', bare: true, unit: '分', value: 37 },
+    { label: '学校と駅の道のりは', bare: true, unit: 'm', value: 1050 }
+  ],
+  others: [],
+  xAnswers: { a: 7, b: 14, c: 1050 },
+  xMsg: function (cid) {
+    const m = {
+      a: 'xは「Bの歩いた時間」だよ。Bの出発時刻にxをたして、到着時刻を求めよう。',
+      b: 'xは「Aの歩いた時間」だよ。Aの出発時刻にxをたして、到着時刻を求めよう。',
+      c: 'xは「学校と駅の道のり」だよ。道のりをBの速さでわって、Bの歩いた時間を求めよう。'
+    }[cid];
+    return '「解」と「答え」の組み合わせを確認しよう。\n' + m;
+  },
+  choices: [
+    { id: 'b', label: 'Aの歩いた時間をx分とおく' },
+    { id: 'a', label: 'Bの歩いた時間をx分とおく' },
+    { id: 'c', label: '学校と駅の道のりをxmとおく' }
+  ],
+  comments: {
+    word: '言葉の式にすると、道のりや時間の関係をたしかめながら式をつくれるね。',
+    line: '線分図は、2人の道のりが同じ長さになることを目で確かめられるね。',
+    table: '表にすると、速さ・時間・道のりの関係がすっきり整理できるね。',
+    other: 'じっくり考えて答えを出せたね。整理すると、考えがまとまりやすくなるよ。'
+  },
+
+  plan: function (cid) {
+    const D2 = { a: '90x', b: '90(x−7)', c: 'x−420' }[cid];
+    const T2 = { a: 'x', b: 'x−7', c: '(x−420)÷90' }[cid];
+    const TB = { a: 'x', b: 'x−7', c: 'x÷150' }[cid];
+    const DB = { a: '150x', b: '150(x−7)', c: 'x' }[cid];
+    const DA = { a: '420+90x', b: '420+90(x−7)', c: 'x' }[cid];
+    const hDA = cid === 'c'
+      ? 'Aの全体の道のりは、学校と駅の道のりだよ。文字でおいた「x」だね。'
+      : 'Aの全体の道のりは、はじめに歩いた420mと、速さを変えた後に歩いた「' + D2 + '」をあわせたものだよ。';
+    const hT2 = {
+      a: 'Aが速さを変えてからの時間は、Bが出発してからの時間と同じだよ。文字でおいた「x」だね。',
+      b: 'Aが速さを変えたのは、出発して7分後だったね。(Aの時間)−(はじめに歩いた7分) で表そう。',
+      c: '時間は、(道のり)÷(速さ) で表すよ。速さを変えてから歩く道のりは「x−420」、速さは90だったね。分数で書こう。'
+    }[cid];
+    const hTB = {
+      a: 'Bの歩いた時間は、文字でおいた「x」だよ。',
+      b: 'Bは、Aが速さを変えたのと同じ時刻に出発したよ。Bの時間は、(Aの時間)−(Bが出発するまでの7分) で表そう。',
+      c: '時間は、(道のり)÷(速さ) で表すよ。Bの道のりは「x」、速さは150だったね。分数で書こう。'
+    }[cid];
+    const hD2 = {
+      a: '道のりは、(速さ) × (時間) で表すよ。Aの速さは90、時間は「x」だったね。',
+      b: '道のりは、(速さ) × (時間) で表すよ。Aの速さは90、時間は「x−7」だったね。「90(x−7)」のようにかっこをつけて書こう。',
+      c: '速さを変えてから歩く道のりは、(全体の道のり)−(はじめに歩いた420m) で表そう。'
+    }[cid];
+    const hDB = {
+      a: '道のりは、(速さ) × (時間) で表すよ。Bの速さは150、時間は「x」だったね。',
+      b: '道のりは、(速さ) × (時間) で表すよ。Bの速さは150、時間は「x−7」だったね。「150(x−7)」のようにかっこをつけて書こう。',
+      c: '2人は同じ駅に着くから、Bの道のりは全体の道のりと同じだよ。文字でおいた「x」だね。'
+    }[cid];
+
+    const cells = {
+      vA1: { kind: 'expr', ans: '60', hint: 'Aの最初の速さは、問題文の「分速60m」の60だよ。' },
+      tA1: { kind: 'expr', ans: '7', hint: 'Aが、速さを変えるまでに歩いた時間は、Aの出発4時23分からBの出発4時30分までの7分だよ。' },
+      dA1: { kind: 'expr', ans: '420', hint: '道のりは、(速さ) × (時間) で表すよ。Aの最初の速さは60、時間は7だったね。' },
+      vA2: { kind: 'expr', ans: '90', hint: 'Aの変えた後の速さは、問題文の「分速90m」の90だよ。' },
+      tA2: { kind: 'expr', ans: T2, hint: hT2 },
+      dA2: { kind: 'expr', ans: D2, hint: hD2 },
+      dA: { kind: 'expr', ans: DA, hint: hDA },
+      vB: { kind: 'expr', ans: '150', hint: 'Bの速さは、問題文の「分速150m」の150だよ。' },
+      tB: { kind: 'expr', ans: TB, hint: hTB },
+      dB: { kind: 'expr', ans: DB, hint: hDB }
+    };
+
+    const table = {
+      cols: ['A(はじめ)', 'A(変えた後)', 'B'],
+      rows: [
+        { label: '道のり(m)', keys: ['dA1', 'dA2', 'dB'] },
+        { label: '速さ(m/分)', keys: ['vA1', 'vA2', 'vB'] },
+        { label: '時間(分)', keys: ['tA1', 'tA2', 'tB'] }
+      ]
+    };
+
+    const bars = [
+      {
+        title: 'A', inline: true, widthPct: 100, totalLabel: '道のり', total: 'dA',
+        parts: [
+          { label: '', key: 'dA1', w: 50, bg: 'var(--marker-soft)' },
+          { label: '', key: 'dA2', w: 50, bg: 'var(--main-soft)' }
+        ],
+        under: [
+          { w: 50, items: [{ label: '速さ', key: 'vA1' }, { label: '時間', key: 'tA1' }] },
+          { w: 50, items: [{ label: '速さ', key: 'vA2' }, { label: '時間', key: 'tA2' }] }
+        ]
+      },
+      {
+        title: 'B', inline: true, widthPct: 100, totalLabel: '道のり', total: 'dB',
+        parts: [
+          { label: 'Aのはじめ', w: 50, bg: 'var(--marker-soft)' },
+          { label: 'Aの変えた後', w: 50, bg: 'var(--main-soft)' }
+        ],
+        extra: { label: '速さ', key: 'vB', left: true },
+        bottom: { label: '時間', key: 'tB' }
+      }
+    ];
+
+    const byT = ['vA1', 'vA2', 'vB', 'tA1', 'tA2', 'tB', 'dA1', 'dA2', 'dB'];
+    const byD = ['vA1', 'vA2', 'vB', 'tA1', 'dA1', 'dA2', 'dB', 'tA2', 'tB'];
+    const lineT = ['vA1', 'tA1', 'dA1', 'vA2', 'tA2', 'dA2', 'dA', 'vB', 'tB', 'dB'];
+    const lineD = ['vA1', 'tA1', 'dA1', 'vA2', 'dA2', 'tA2', 'dA', 'vB', 'dB', 'tB'];
+    const order = cid === 'c' ? { table: byD, line: lineD } : { table: byT, line: lineT };
+
+    // 言葉の式
+    const swp = function (t) {
+      const i = t.indexOf('=');
+      return t.slice(i + 1).concat(['='], t.slice(0, i));
+    };
+    const WA = 'Aの道のり';
+    const WA1 = 'Aの最初の道のり';
+    const WA2 = 'Aの後の道のり';
+    const WB = 'Bの道のり';
+    const WT = '全体の道のり';
+    let wexprs;
+    let acc;
+    let ord;
+    if (cid === 'c') {
+      const left = wordFrac([WT, '−', WA1], ['Aの後の速さ']);
+      const right = wordFrac([WT], ['Bの速さ']);
+      acc = { W1: [left.concat(['='], right), right.concat(['='], left)] };
+      ord = { W1: [] };
+      wexprs = [{
+        role: 'W1',
+        pool: [WT, WA1, 'Aの後の速さ', 'Bの速さ'],
+        hint: '時間に注目しよう。Aが速さを変えてから駅に着くまでの時間と、Bが出発してから駅に着くまでの時間は同じだよ。時間は「道のり／速さ」だったね。Aの後の道のりは、全体の道のりからAの最初の道のりをひいて表そう。'
+      }];
+    } else {
+      const pool = [WA, WA1, WA2, WB];
+      acc = {
+        W1: [[WA, '=', WA1, '+', WA2], swp([WA, '=', WA1, '+', WA2])],
+        W2: [[WA, '=', WB], [WB, '=', WA]]
+      };
+      ord = { W1: [[WA, '=', WA2, '+', WA1], swp([WA, '=', WA2, '+', WA1])], W2: [] };
+      wexprs = [
+        { role: 'W1', pool: pool, hint: 'Aは、速さを変える前と変えた後で、2回に分けて歩くよ。「Aの道のり」を、「Aの最初の道のり」と「Aの後の道のり」の和で表そう。' },
+        { role: 'W2', pool: pool, hint: '2人は同じ時刻に同じ駅に着くから、道のりは同じだよ。「Aの道のり」と「Bの道のり」の関係を、式にしよう。' }
+      ];
+    }
+    const has = function (list, s) {
+      return list.some(function (t) { return t.join(',') === s; });
+    };
+    const wjudge = function (f) {
+      const s = f.tokens.join(',');
+      if (has(acc[f.role], s)) {
+        return { ok: true, msg: '' };
+      }
+      if (has(ord[f.role], s)) {
+        return { ok: false, msg: '間違っていないけど問題文の順番でつくろう。問題文を丁寧に読む練習だよ。' };
+      }
+      return { ok: false, msg: 'まちがっているところがあるよ。\n' + f.hint };
+    };
+
+    const equations = {
+      a: ['420+90x=150x'],
+      b: ['420+90(x−7)=150(x−7)'],
+      c: ['(x−420)÷90=x÷150']
+    }[cid];
+    const eqOptions = {
+      a: ['420+90x=150x', '150x=420+90x', '420−90x=150x', '60+90x=150x', '420+150x=90x', '420+90x=150x+7'],
+      b: ['420+90(x−7)=150(x−7)', '150(x−7)=420+90(x−7)', '420+90x=150(x−7)', '420+90(x+7)=150(x+7)',
+        '420+90(x−7)=150x', '60+90(x−7)=150(x−7)'],
+      c: ['(x−420)÷90=x÷150', 'x÷150=(x−420)÷90', '(x+420)÷90=x÷150', '(x−420)÷150=x÷90',
+        'x÷90−420=x÷150', 'x−420÷90=x÷150']
+    }[cid];
+    const eqHint = function (method) {
+      if (cid === 'c') {
+        return method === 'word'
+          ? '言葉の式の分数を、文字と数で書きかえよう。時間は「道のり／速さ」の分数だったね。'
+          : 'Aの後の時間とBの時間が等しいことを使うよ。整理した時間の分数を「＝」で結ぼう。';
+      }
+      return method === 'word'
+        ? '言葉の式でつくった式を、文字と数で書きかえよう。Aの最初の道のりは420、Aの後の道のりは「' + D2 + '」、Bの道のりは「' + DB + '」だったね。'
+        : '道のりに注目しよう。整理した「420」「' + D2 + '」と「' + DB + '」の関係を式にするよ。';
+    };
+
+    const hints = {
+      a: [
+        'xの項を左辺に、数の項を右辺に集めてみよう(移項)。',
+        '420+90x=150x → 420=150x−90x → 420=60x',
+        'x=7。xはBの歩いた時間(分)。Bの出発時刻に7分をたして到着時刻を、Bの速さ150と時間7から学校と駅の道のりを求めよう。'
+      ],
+      b: [
+        'かっこをはずして(分配法則)、xの項と数の項をそれぞれ計算してみよう。',
+        '420+90(x−7)=150(x−7) → 420+90x−630=150x−1050 → 90x−210=150x−1050',
+        'x=14。xはAの歩いた時間(分)。Aの出発時刻に14分をたして到着時刻を、Bの歩いた時間(14−7分)から学校と駅の道のりを求めよう。'
+      ],
+      c: [
+        '分数をなくすために、両辺に90と150の最小公倍数450をかけてみよう。',
+        '(x−420)/90=x/150 の両辺に450をかけると 5(x−420)=3x。かっこをはずして、xの項と数の項をそれぞれ計算してみよう。',
+        '5x−2100=3x より x=1050。xは学校と駅の道のり。道のりをBの速さ150でわって時間を求め、Bの出発時刻にたして到着時刻を求めよう。'
+      ]
+    }[cid];
+
+    return {
+      cells: cells,
+      cellsBy: { table: cells, line: cells },
+      table: table,
+      bars: bars,
+      order: order,
+      wexprs: wexprs,
+      wjudge: wjudge,
+      equations: equations,
+      eqAny: true,
+      eqOptions: eqOptions,
+      eqHint: eqHint,
+      hints: hints
+    };
+  }
+};
+
+// ---- 追いつき算 問題4: 池の周り(反対側から同時に出発) ----
+PROBLEMS['oitsuki-4'] = {
+  id: 'oitsuki-4',
+  typeId: 'oitsuki',
+  no: 4,
+  text: 'AさんとBさんが|池の周りを|進んでいる。|今、|池の|ちょうど反対側から|2人が|同時に|同じ方向に|進み始めた。|Aさんは|分速100mで、|Bさんは|分速60mで|進んだとき、|15分で|Aさんは|Bさんに|追いついた。|このとき、|池の周りの長さは|何mか。',
+  asks: [{ label: '池の周りの長さは', bare: true, unit: 'm', value: 1200 }],
+  others: [],
+  xAnswers: { b: 600, c: 1500 },
+  xMsg: function (cid) {
+    const m = {
+      b: 'xは「2人の道のりの差(池の周りの半分)」だよ。池の周りの長さは、その2倍だね。',
+      c: 'yは「Aさんの道のり」だよ。求めるのは、池の周りの長さxだったね。'
+    }[cid];
+    return '「解」と「答え」の組み合わせを確認しよう。\n' + m;
+  },
+  choices: [
+    { id: 'a', label: '池の周りの長さをxmとおく' },
+    { id: 'b', label: '2人の道のりの差をxmとおく' },
+    { id: 'c', label: '池の周りの長さをxm、Aさんの道のりをymとおく' }
+  ],
+  comments: {
+    word: '言葉の式にすると、道のりの差と池の周りの関係をたしかめながら式をつくれるね。',
+    line: '線分図は、追いついたときの道のりの差が半周になることを目で確かめられるね。',
+    table: '表にすると、速さ・時間・道のりの関係がすっきり整理できるね。',
+    other: 'じっくり考えて答えを出せたね。整理すると、考えがまとまりやすくなるよ。'
+  },
+
+  plan: function (cid) {
+    const WA = 'Aさんの道のり';
+    const WB = 'Bさんの道のり';
+    const WH = '池の周りの半分';
+    const dA = cid === 'c' ? 'y' : '100×15';
+    const diff = cid === 'b' ? 'x' : 'x÷2';
+
+    const cells = {
+      vA: { kind: 'expr', ans: '100', hint: 'Aさんの速さは、問題文の「分速100m」の100だよ。' },
+      vB: { kind: 'expr', ans: '60', hint: 'Bさんの速さは、問題文の「分速60m」の60だよ。' },
+      tA: { kind: 'expr', ans: '15', hint: '時間は、問題文の「15分で追いついた」の15だよ。' },
+      tB: { kind: 'expr', ans: '15', hint: '2人は同時に出発して、追いついたときまでの時間は同じ15分だよ。' },
+      dA: {
+        kind: 'expr', ans: dA,
+        hint: cid === 'c'
+          ? 'Aさんの道のりは、文字でおいた「y」だよ。'
+          : '道のりは、(速さ) × (時間) で表すよ。Aさんの速さは100、時間は15だったね。'
+      },
+      dB: { kind: 'expr', ans: '60×15', hint: '道のりは、(速さ) × (時間) で表すよ。Bさんの速さは60、時間は15だったね。' },
+      diff: {
+        kind: 'expr', ans: diff,
+        hint: cid === 'b'
+          ? '2人の道のりの差は、文字でおいた「x」だよ。池のちょうど反対側からの出発だから、差は池の周りの半分だね。'
+          : '池のちょうど反対側からの出発だから、追いついたときの2人の道のりの差は池の周りの半分だよ。池の周りの長さxの半分は「x÷2」だね。'
+      }
+    };
+
+    const table = {
+      cols: ['Aさん', 'Bさん', '差'],
+      rows: [
+        { label: '道のり(m)', keys: ['dA', 'dB', 'diff'] },
+        { label: '速さ(m/分)', keys: ['vA', 'vB', null] },
+        { label: '時間(分)', keys: ['tA', 'tB', null] }
+      ]
+    };
+
+    const bars = [
+      {
+        title: 'Aさん', inline: true, widthPct: 100, totalLabel: '道のり', total: 'dA',
+        parts: [
+          { label: WB, w: 55, bg: 'var(--main-soft)' },
+          { label: WH, key: 'diff', w: 45, bg: 'var(--marker-soft)' }
+        ],
+        extra: { label: '速さ', key: 'vA', left: true },
+        bottom: { label: '時間', key: 'tA' }
+      },
+      {
+        title: 'Bさん', inline: true, widthPct: 55, totalLabel: '道のり', total: 'dB',
+        parts: [{ label: '', w: 100, bg: 'var(--main-soft)' }],
+        extra: { label: '速さ', key: 'vB', left: true },
+        bottom: { label: '時間', key: 'tB' }
+      }
+    ];
+
+    const order = {
+      table: cid === 'c'
+        ? ['vA', 'vB', 'tA', 'tB', 'dB', 'diff', 'dA']
+        : ['vA', 'vB', 'tA', 'tB', 'dA', 'dB', 'diff'],
+      line: ['vA', 'tA', 'dA', 'diff', 'vB', 'tB', 'dB']
+    };
+
+    // 言葉の式
+    const swp = function (t) {
+      const i = t.indexOf('=');
+      return t.slice(i + 1).concat(['='], t.slice(0, i));
+    };
+    const pool = cid === 'c'
+      ? [WA, WB, WH, 'Aさんの速さ', '時間']
+      : [WA, WB, WH, '池の周りの長さ'];
+    const k0 = [WA, '−', WB, '=', WH];
+    const k1 = [WA, '=', WB, '+', WH];
+    const k2 = [WB, '=', WA, '−', WH];
+    let wexpr = null;
+    let wexprs = null;
+    let wjudge = null;
+    if (cid === 'c') {
+      const acc = {
+        W1: [[WA, '=', 'Aさんの速さ', '×', '時間']],
+        W2: [k0, k1, k2]
+      };
+      const hs = {
+        W1: 'Aさんの道のりは、「速さ×時間」で表せるよ。「Aさんの道のり」を言葉の式で表そう。',
+        W2: '追いついたとき、Aさんは池の周りの半分だけ多く進んでいるよ。「Aさんの道のり」「Bさんの道のり」「池の周りの半分」の関係を、式にしよう。'
+      };
+      wexprs = [
+        { role: 'W1', pool: pool, hint: hs.W1, mul: true },
+        { role: 'W2', pool: pool, hint: hs.W2 }
+      ];
+      wjudge = function (f) {
+        const s = f.tokens.join(',');
+        const ok = acc[f.role].some(function (t) {
+          return t.join(',') === s || swp(t).join(',') === s;
+        });
+        return ok ? { ok: true, msg: '' } : { ok: false, msg: 'まちがっているところがあるよ。\n' + f.hint };
+      };
+    } else {
+      wexpr = {
+        pool: pool,
+        accepts: [k0, k1, k2],
+        hint: '追いついたとき、Aさんは池の周りの半分だけ多く進んでいるよ。「Aさんの道のり」「Bさんの道のり」「池の周りの半分」の関係を、式にしよう。'
+      };
+    }
+
+    // 立式
+    const equations = {
+      a: ['100×15−60×15=x÷2', '100×15=60×15+x÷2', '60×15=100×15−x÷2'],
+      b: ['100×15−60×15=x', '100×15=60×15+x', '60×15=100×15−x'],
+      c: ['y=100×15', 'y−60×15=x÷2']
+    }[cid];
+    const eqOptions = {
+      a: equations.concat(['100×15+60×15=x÷2', '100×15−60×15=x', '100×15−60×15=2x', '100×15=60×15−x÷2']),
+      b: equations.concat(['100×15−60×15=x÷2', '100×15+60×15=x', '100×15−60×15=2x', '100×15=60×15−x']),
+      c: equations.concat(['y=60×15', 'y+60×15=x÷2', 'y−60×15=x', 'y=100+15'])
+    }[cid];
+    const eqHint = function (method) {
+      if (cid === 'c') {
+        return method === 'word'
+          ? '2本の式をつくろう。言葉の式を、文字と数で書きかえるよ。Aさんの道のりはy、Bさんの道のりは60×15、池の周りの半分はx÷2だったね。'
+          : '2本の式をつくろう。1本はAさんの道のりy、もう1本は2人の道のりの差と池の周りの半分の関係を式にするよ。';
+      }
+      return method === 'word'
+        ? '言葉の式でつくった式を、文字と数で書きかえよう。Aさんの道のりは100×15、Bさんの道のりは60×15、池の周りの半分は' + diff + 'だったね。'
+        : '道のりに注目しよう。整理した「100×15」「60×15」と、池の周りの半分「' + diff + '」の関係を式にするよ。';
+    };
+
+    const hints = {
+      a: [
+        '左辺を先に計算してみよう。',
+        '100×15−60×15=x÷2 → 1500−900=x÷2 → 600=x÷2',
+        '両辺に2をかけて x=1200。xは池の周りの長さ。'
+      ],
+      b: [
+        '左辺を先に計算してみよう。',
+        '100×15−60×15=x → 1500−900=x より x=600',
+        'x=600。xは池の周りの半分。池の周りの長さは、その2倍だよ。'
+      ],
+      c: [
+        'y=100×15 からyの値を求めて、もう1本の式に代入しよう。',
+        'y=1500 を y−60×15=x÷2 に代入すると 1500−900=x÷2 → 600=x÷2',
+        '両辺に2をかけて x=1200。xは池の周りの長さ。'
+      ]
+    }[cid];
+
+    const plan = {
+      cells: cells,
+      cellsBy: { table: cells, line: cells },
+      table: table,
+      bars: bars,
+      order: order,
+      equations: equations,
+      eqAny: cid !== 'c',
+      eqOptions: eqOptions,
+      eqHint: eqHint,
+      hints: hints
+    };
+    if (wexpr) {
+      plan.wexpr = wexpr;
+    } else {
+      plan.wexprs = wexprs;
+      plan.wjudge = wjudge;
+    }
+    return plan;
+  }
+};
+
+// ---- 追いつき算 問題5: 湖の周り(同じ方向と反対方向) ----
+PROBLEMS['oitsuki-5'] = {
+  id: 'oitsuki-5',
+  typeId: 'oitsuki',
+  no: 5,
+  text: 'AさんとBさんが|湖の周りを|進む。2人が|同じ地点から|同時に|出発して、|同じ方向に|進むと\n24分後に|Aさんは|Bさんに|追いつく。また、|反対方向に|進むと、|8分後に|2人は|出会う。\n2人の歩く速さは|変わらず、|Bさんは|分速50mで|進むとする。このとき、|Aさんの|進む速さは\n分速何mか。また、|湖の周りの道のりは|何mか。',
+  asks: [
+    { label: 'Aさんの速さは分速', bare: true, unit: 'm', value: 100 },
+    { label: '湖の周りの長さは', bare: true, unit: 'm', value: 1200 }
+  ],
+  others: [],
+  askRows: true,
+  choices: [
+    { id: 'a', label: 'Aさんの進む速さを分速xmとおく' },
+    { id: 'b', label: '湖の周りの長さをxmとおく' },
+    { id: 'c', label: 'Aさんの進む速さを分速xm、湖の周りの長さをymとおく' }
+  ],
+  comments: {
+    word: '言葉の式にすると、追いつくときと出会うときの関係をたしかめながら式をつくれるね。',
+    line: '線分図は、追いつくときの差と、出会うときの和を目で確かめられるね。',
+    table: '表にすると、2つの場面を並べて整理できるね。',
+    other: 'じっくり考えて答えを出せたね。整理すると、考えがまとまりやすくなるよ。'
+  },
+
+  plan: function (cid) {
+    const E = {
+      vA1: { a: 'x', b: '(x+50×24)÷24', c: 'x' }[cid],
+      vA2: { a: 'x', b: '(x−50×8)÷8', c: 'x' }[cid],
+      dA1: { a: '24x', b: 'x+50×24', c: '24x' }[cid],
+      dA2: { a: '8x', b: 'x−50×8', c: '8x' }[cid],
+      L1: { a: '24x−50×24', b: 'x', c: 'y' }[cid],
+      L2: { a: '8x+50×8', b: 'x', c: 'y' }[cid]
+    };
+    const vH = cid === 'b'
+      ? function (d, t) {
+        return '速さは、(道のり)÷(時間) で表すよ。Aさんの道のりは「' + d + '」、時間は' + t + 'だったね。分数で書こう。';
+      }
+      : function () {
+        return 'Aさんの速さは、文字でおいた「x」だよ。';
+      };
+    const dH = function (t, sameDir) {
+      if (cid !== 'b') {
+        return '道のりは、(速さ) × (時間) で表すよ。Aさんの速さは「x」、時間は' + t + 'だったね。';
+      }
+      return sameDir
+        ? '同じ方向に進んで追いつくとき、Aさんは湖の周り1周ぶんだけ多く進むよ。(Bさんの道のり)＋(湖の周り) で表そう。'
+        : '反対方向に進んで出会うとき、2人の道のりの和が湖の周りだよ。Aさんの道のりは、(湖の周り)−(Bさんの道のり) で表そう。';
+    };
+    const lH = function (sameDir) {
+      if (cid !== 'a') {
+        return '湖の周りの長さは、文字でおいた「' + (cid === 'b' ? 'x' : 'y') + '」だよ。';
+      }
+      return sameDir
+        ? '追いつくとき、Aさんの道のりはBさんより湖の周り1周ぶん多いよ。湖の周りは、(Aさんの道のり)−(Bさんの道のり) で表そう。'
+        : '出会うとき、2人の道のりの和が湖の周りの長さだよ。(Aさんの道のり)＋(Bさんの道のり) で表そう。';
+    };
+
+    const cells = {
+      vA1: { kind: 'expr', ans: E.vA1, hint: vH(E.dA1, 24) },
+      vB1: { kind: 'expr', ans: '50', hint: 'Bさんの速さは、問題文の「分速50m」の50だよ。' },
+      tA1: { kind: 'expr', ans: '24', hint: '時間は、問題文の「24分後」の24だよ。' },
+      tB1: { kind: 'expr', ans: '24', hint: '2人は同時に出発するから、Bさんも24分だよ。' },
+      dA1: { kind: 'expr', ans: E.dA1, hint: dH(24, true) },
+      dB1: { kind: 'expr', ans: '50×24', hint: '道のりは、(速さ) × (時間) で表すよ。Bさんの速さは50、時間は24だったね。' },
+      L1: { kind: 'expr', ans: E.L1, hint: lH(true) },
+      vA2: { kind: 'expr', ans: E.vA2, hint: vH(E.dA2, 8) },
+      vB2: { kind: 'expr', ans: '50', hint: 'Bさんの速さは、問題文の「分速50m」の50だよ。' },
+      tA2: { kind: 'expr', ans: '8', hint: '時間は、問題文の「8分後」の8だよ。' },
+      tB2: { kind: 'expr', ans: '8', hint: '2人は同時に出発するから、Bさんも8分だよ。' },
+      dA2: { kind: 'expr', ans: E.dA2, hint: dH(8, false) },
+      dB2: { kind: 'expr', ans: '50×8', hint: '道のりは、(速さ) × (時間) で表すよ。Bさんの速さは50、時間は8だったね。' },
+      L2: { kind: 'expr', ans: E.L2, hint: lH(false) }
+    };
+
+    const table = {
+      cols: ['Aさん', 'Bさん', '湖の周り'],
+      rows: [
+        { label: '同方向 道のり(m)', keys: ['dA1', 'dB1', 'L1'] },
+        { label: '同方向 速さ(m/分)', keys: ['vA1', 'vB1', null] },
+        { label: '同方向 時間(分)', keys: ['tA1', 'tB1', null] },
+        { label: '反対 道のり(m)', keys: ['dA2', 'dB2', 'L2'] },
+        { label: '反対 速さ(m/分)', keys: ['vA2', 'vB2', null] },
+        { label: '反対 時間(分)', keys: ['tA2', 'tB2', null] }
+      ]
+    };
+
+    const bars = [
+      {
+        title: '同じ方向', inline: true, widthPct: 100, totalLabel: 'Aさんの道のり', total: 'dA1',
+        parts: [
+          { label: 'Bさんの道のり', key: 'dB1', w: 60, bg: 'var(--main-soft)' },
+          { label: '湖の周り', key: 'L1', w: 40, bg: 'var(--marker-soft)' }
+        ],
+        extra: { label: '速さ', key: 'vA1', left: true },
+        bottom: { label: '時間', key: 'tA1' }
+      },
+      {
+        title: '反対方向', inline: true, widthPct: 100, totalLabel: '湖の周り', total: 'L2',
+        parts: [
+          { label: 'Aさんの道のり', key: 'dA2', w: 50, bg: 'var(--main-soft)' },
+          { label: 'Bさんの道のり', key: 'dB2', w: 50, bg: 'var(--marker-soft)' }
+        ],
+        extra: { label: '速さ', key: 'vA2', left: true },
+        bottom: { label: '時間', key: 'tA2' }
+      }
+    ];
+
+    const tbA = ['vA1', 'vB1', 'tA1', 'tB1', 'dA1', 'dB1', 'L1', 'vA2', 'vB2', 'tA2', 'tB2', 'dA2', 'dB2', 'L2'];
+    const tbB = ['tA1', 'tB1', 'vB1', 'dB1', 'L1', 'dA1', 'vA1', 'tA2', 'tB2', 'vB2', 'dB2', 'L2', 'dA2', 'vA2'];
+    const lnA = ['vA1', 'tA1', 'dA1', 'dB1', 'L1', 'vA2', 'tA2', 'dA2', 'dB2', 'L2'];
+    const lnB = ['tA1', 'dB1', 'L1', 'dA1', 'vA1', 'tA2', 'dB2', 'L2', 'dA2', 'vA2'];
+    const order = cid === 'b' ? { table: tbB, line: lnB } : { table: tbA, line: lnA };
+
+    // 言葉の式
+    const A1 = '同じ方向のAの道のり';
+    const B1 = '同じ方向のBの道のり';
+    const A2 = '反対方向のAの道のり';
+    const B2 = '反対方向のBの道のり';
+    const LK = '湖の周りの長さ';
+    const T1 = '同じ方向の時間';
+    const T2 = '反対方向の時間';
+    let wexprs;
+    if (cid === 'b') {
+      const l = wordFrac([B1, '+', LK], [T1]);
+      const r = wordFrac([LK, '−', B2], [T2]);
+      wexprs = [{
+        pool: [B1, B2, LK, T1, T2],
+        accepts: [l.concat(['='], r), r.concat(['='], l)],
+        hint: '追いつくときと出会うときで、Aさんの速さは同じだよ。速さは「道のり／時間」だったね。同じ方向では、Aさんの道のりは「Bさんの道のり＋湖の周り」、反対方向では、Aさんの道のりは「湖の周り−Bさんの道のり」で表そう。'
+      }];
+    } else {
+      const pool = [A1, B1, A2, B2, LK];
+      wexprs = [
+        {
+          pool: pool,
+          accepts: [[A1, '−', B1, '=', LK], [A1, '=', B1, '+', LK], [B1, '=', A1, '−', LK]],
+          hint: '追いつくとき、Aさんは湖の周り1周ぶんだけ多く進んでいるよ。「同じ方向のAの道のり」「同じ方向のBの道のり」「湖の周りの長さ」の関係を式にしよう。'
+        },
+        {
+          pool: pool,
+          accepts: [[A2, '+', B2, '=', LK], [LK, '=', A2, '+', B2]],
+          hint: '反対方向に進んで出会うとき、2人の道のりの和が湖の周りの長さになるよ。「反対方向のAの道のり」「反対方向のBの道のり」「湖の周りの長さ」の関係を式にしよう。'
+        }
+      ];
+    }
+
+    const equations = {
+      a: ['24x−50×24=8x+50×8'],
+      b: ['(x+50×24)÷24=(x−50×8)÷8'],
+      c: ['24x−50×24=y', '8x+50×8=y']
+    }[cid];
+    const eqOptions = {
+      a: equations.concat(['24x+50×24=8x+50×8', '24x−50×24=8x−50×8', '24x−50×8=8x+50×24', '24x−50×24=8x', '50×24−24x=8x+50×8']),
+      b: equations.concat(['(x−50×24)÷24=(x+50×8)÷8', '(x+50×24)÷24=(x+50×8)÷8', '(x+50×24)÷8=(x−50×8)÷24', '(x+50×24)×24=(x−50×8)×8']),
+      c: equations.concat(['24x+50×24=y', '8x−50×8=y', '24x−50×8=y', 'x+50×24=y'])
+    }[cid];
+    const eqHint = function (method) {
+      if (cid === 'a') {
+        return method === 'word'
+          ? '2本の言葉の式の「湖の周りの長さ」が等しいことを使うよ。同じ方向は24x−50×24、反対方向は8x+50×8だったね。'
+          : '湖の周りの長さに注目しよう。整理した「24x−50×24」と「8x+50×8」は、どちらも湖の周りを表しているから等しいんだったね。';
+      }
+      if (cid === 'b') {
+        return method === 'word'
+          ? '言葉の式の分数を、文字と数で書きかえよう。同じ方向のAさんの道のりはx+50×24、反対方向はx−50×8だったね。'
+          : 'Aさんの速さに注目しよう。整理した2つの速さの分数は、どちらもAさんの速さを表しているから等しいんだったね。';
+      }
+      return method === 'word'
+        ? '2本の式をつくろう。言葉の式を、文字と数で書きかえるよ。湖の周りの長さはyだったね。'
+        : '2本の式をつくろう。1本は同じ方向、もう1本は反対方向のときの、湖の周りの長さyを表す式にするよ。';
+    };
+
+    const hints = {
+      a: [
+        '先に、数どうしの計算をしてみよう。',
+        '24x−50×24=8x+50×8 → 24x−1200=8x+400 → 16x=1600',
+        'x=100。xはAさんの速さ。湖の周りは、反対方向のAさんの道のりとBさんの道のりの和で求めよう。'
+      ],
+      b: [
+        '分数をなくすために、両辺に24と8の最小公倍数24をかけてみよう。',
+        '(x+50×24)÷24=(x−50×8)÷8 の両辺に24をかけると x+1200=3(x−400)。かっこをはずして計算してみよう。',
+        'x+1200=3x−1200 より x=1200。xは湖の周りの長さ。Aさんの速さは、(x+50×24)÷24 で求めよう。'
+      ],
+      c: [
+        '2つの式の右辺はどちらもyだね。左辺どうしを等しいとおいて、xだけの式をつくってみよう。',
+        '24x−50×24=8x+50×8 → 24x−1200=8x+400 → 16x=1600',
+        'x=100。xはAさんの速さ。x=100をどちらかの式に代入して、yを求めよう。'
+      ]
+    }[cid];
+
+    return {
+      cells: cells,
+      cellsBy: { table: cells, line: cells },
+      table: table,
+      bars: bars,
+      order: order,
+      wexprs: wexprs,
+      equations: equations,
+      eqOptions: eqOptions,
+      eqHint: eqHint,
+      hints: hints
+    };
+  }
+};
+
+/* =====================================================
+   5d. 問題データ: 旅人算－出会い算
+   ===================================================== */
+
+// ---- 出会い算 問題1: 京都と東京(1日に30kmと50km) ----
+PROBLEMS['deai-1'] = {
+  id: 'deai-1',
+  typeId: 'deai',
+  no: 1,
+  text: 'Aさんは京都から東京へ|1日に30kmずつ歩く。|また、Bさんは東京から京都へ|1日に|50kmずつ|歩く。|京都と東京の間の距離が|のべ480kmとして､|2人が同じ日に|京都と東京を|出発したとき､|出会うまでに|2人が歩いた日数は|何日か。|また、2人が歩いた|距離は|それぞれ|何kmか。',
+  asks: [
+    { label: '歩いた日数は', bare: true, unit: '日', value: 6 },
+    { label: 'Aさんの距離は', bare: true, unit: 'km', value: 180 },
+    { label: 'Bさんの距離は', bare: true, unit: 'km', value: 300 }
+  ],
+  others: [],
+  askRows: true,
+  xAnswers: { b: 180, c: 300, d: [180, 300] },
+  xMsg: function (cid) {
+    const m = {
+      b: 'xは「Aさんの歩いた距離」だよ。距離を速さでわって、歩いた日数を求めよう。',
+      c: 'xは「Bさんの歩いた距離」だよ。距離を速さでわって、歩いた日数を求めよう。',
+      d: 'xは「Aさんの歩いた距離」、yは「Bさんの歩いた距離」だよ。距離を速さでわって、歩いた日数を求めよう。'
+    }[cid];
+    return '「解」と「答え」の組み合わせを確認しよう。\n' + m;
+  },
+  choices: [
+    { id: 'a', label: '2人の歩いた日数をx日とおく' },
+    { id: 'b', label: 'Aさんの歩いた距離をxkmとおく' },
+    { id: 'c', label: 'Bさんの歩いた距離をxkmとおく' },
+    { id: 'd', label: 'Aさんの歩いた距離をxkm、Bさんの歩いた距離をykmとおく' }
+  ],
+  comments: {
+    word: '言葉の式にすると、道のりの和や時間の関係をたしかめながら式をつくれるね。',
+    line: '線分図は、2人の道のりをあわせると全体になることを目で確かめられるね。',
+    table: '表にすると、速さ・時間・道のりの関係がすっきり整理できるね。',
+    other: 'じっくり考えて答えを出せたね。整理すると、考えがまとまりやすくなるよ。'
+  },
+
+  plan: function (cid) {
+    const D = { a: ['30x', '50x'], b: ['x', '480−x'], c: ['480−x', 'x'], d: ['x', 'y'] }[cid];
+    const T = { a: ['x', 'x'], b: ['x÷30', '(480−x)÷50'], c: ['(480−x)÷30', 'x÷50'], d: ['x÷30', 'y÷50'] }[cid];
+    const who = ['Aさん', 'Bさん'];
+    const sp = [30, 50];
+    const timeHint = function (i) {
+      if (cid === 'a') {
+        return '2人の歩いた日数は、文字でおいた「x」だよ。';
+      }
+      return '日数は、(道のり)÷(速さ) で表すよ。' + who[i] + 'の道のりは「' + D[i] +
+        '」、速さは' + sp[i] + 'だったね。分数で書こう。';
+    };
+    const distHint = {
+      a: [
+        '道のりは、(速さ) × (日数) で表すよ。Aさんの速さは30、日数は「x」だったね。',
+        '道のりは、(速さ) × (日数) で表すよ。Bさんの速さは50、日数は「x」だったね。'
+      ],
+      b: [
+        'Aさんの歩いた距離は、文字でおいた「x」だよ。',
+        '2人の道のりの和が全体の480kmだよ。Bさんの道のりは、(全体)−(Aさんの道のり) で表そう。'
+      ],
+      c: [
+        '2人の道のりの和が全体の480kmだよ。Aさんの道のりは、(全体)−(Bさんの道のり) で表そう。',
+        'Bさんの歩いた距離は、文字でおいた「x」だよ。'
+      ],
+      d: [
+        'Aさんの歩いた距離は、文字でおいた「x」だよ。',
+        'Bさんの歩いた距離は、文字でおいた「y」だよ。'
+      ]
+    }[cid];
+
+    const cells = {
+      vA: { kind: 'expr', ans: '30', hint: 'Aさんの速さは、問題文の「1日に30km」の30だよ。' },
+      vB: { kind: 'expr', ans: '50', hint: 'Bさんの速さは、問題文の「1日に50km」の50だよ。' },
+      dT: { kind: 'expr', ans: '480', hint: '京都と東京の間の距離480kmが、2人の道のりの和だよ。' },
+      dA: { kind: 'expr', ans: D[0], hint: distHint[0] },
+      dB: { kind: 'expr', ans: D[1], hint: distHint[1] },
+      tA: { kind: 'expr', ans: T[0], hint: timeHint(0) },
+      tB: { kind: 'expr', ans: T[1], hint: timeHint(1) }
+    };
+
+    const table = {
+      cols: (cid === 'a' || cid === 'd') ? ['Aさん', 'Bさん', '和'] : ['Aさん', 'Bさん'],
+      rows: [
+        { label: '道のり(km)', keys: (cid === 'a' || cid === 'd') ? ['dA', 'dB', 'dT'] : ['dA', 'dB'] },
+        { label: '速さ(km/日)', keys: (cid === 'a' || cid === 'd') ? ['vA', 'vB', null] : ['vA', 'vB'] },
+        { label: '時間(日)', keys: (cid === 'a' || cid === 'd') ? ['tA', 'tB', null] : ['tA', 'tB'] }
+      ]
+    };
+
+    const bars = [
+      {
+        title: '', inline: true, widthPct: 100, totalLabel: '全体の道のり', total: 'dT',
+        parts: [
+          { label: 'Aさんの道のり', key: 'dA', w: 50, bg: 'var(--main-soft)' },
+          { label: 'Bさんの道のり', key: 'dB', w: 50, bg: 'var(--marker-soft)' }
+        ],
+        under: [
+          { w: 50, items: [{ label: '速さ', key: 'vA' }, { label: '時間', key: 'tA' }] },
+          { w: 50, items: [{ label: '速さ', key: 'vB' }, { label: '時間', key: 'tB' }] }
+        ]
+      }
+    ];
+
+    const order = {
+      table: cid === 'a'
+        ? ['vA', 'vB', 'tA', 'tB', 'dA', 'dB', 'dT']
+        : cid === 'd'
+          ? ['vA', 'vB', 'dA', 'dB', 'dT', 'tA', 'tB']
+          : ['vA', 'vB', 'dA', 'dB', 'tA', 'tB'],
+      line: cid === 'a'
+        ? ['dT', 'vA', 'tA', 'dA', 'vB', 'tB', 'dB']
+        : ['dT', 'dA', 'vA', 'tA', 'dB', 'vB', 'tB']
+    };
+
+    // 言葉の式
+    const WA = 'Aさんの道のり';
+    const WB = 'Bさんの道のり';
+    const WT = '全体の道のり';
+    const swp = function (t) {
+      const i = t.indexOf('=');
+      return t.slice(i + 1).concat(['='], t.slice(0, i));
+    };
+    let acc;
+    let ord = [];
+    let pool;
+    let wordHint;
+    if (cid === 'a') {
+      const k = [WA, '+', WB, '=', WT];
+      const o = [WB, '+', WA, '=', WT];
+      acc = [k, swp(k)];
+      ord = [o, swp(o)];
+      pool = [WA, WB, WT];
+      wordHint = '2人は向かい合って歩くから、2人の道のりをあわせると全体の道のりになるよ。「Aさんの道のり」「Bさんの道のり」「全体の道のり」の関係を、式にしよう。';
+    } else if (cid === 'd') {
+      const fA = wordFrac([WA], ['Aさんの速さ']);
+      const fB = wordFrac([WB], ['Bさんの速さ']);
+      const k = [WA, '+', WB, '=', WT];
+      const o = [WB, '+', WA, '=', WT];
+      acc = [k, swp(k), fA.concat(['='], fB), fB.concat(['='], fA)];
+      ord = [o, swp(o)];
+      pool = [WA, WB, WT, 'Aさんの速さ', 'Bさんの速さ'];
+      wordHint = '2本の言葉の式をつくろう。「Aさんの道のり＋Bさんの道のり＝全体の道のり」と、「Aさんの日数＝Bさんの日数」を分数で表した式を、どちらから書いてもいいよ。日数は「道のり／速さ」だったね。';
+    } else {
+      const l = cid === 'b'
+        ? wordFrac([WA], ['Aさんの速さ'])
+        : wordFrac([WT, '−', WB], ['Aさんの速さ']);
+      const r = cid === 'b'
+        ? wordFrac([WT, '−', WA], ['Bさんの速さ'])
+        : wordFrac([WB], ['Bさんの速さ']);
+      acc = [l.concat(['='], r), r.concat(['='], l)];
+      pool = [WA, WB, WT, 'Aさんの速さ', 'Bさんの速さ'];
+      wordHint = '「Aさんの歩いた日数＝Bさんの歩いた日数」を、分数で表そう。日数は「道のり／速さ」だったね。もう一方の道のりは、全体の道のりを使った言葉の式で表そう。';
+    }
+    const has = function (list, s) {
+      return list.some(function (t) { return t.join(',') === s; });
+    };
+    const wjudge = function (f) {
+      const s = f.tokens.join(',');
+      if (has(acc, s)) {
+        if (cid === 'd') {
+          const kind = s.indexOf('F[') >= 0 ? 'time' : 'sum';
+          const dup = Object.keys(S.fields).some(function (id) {
+            const g = S.fields[id];
+            return g.wexpr && g !== f && g.status === 'ok' && g.vKind === kind;
+          });
+          if (dup) {
+            return { ok: false, msg: 'もう1本は、ちがう式をつくろう。' };
+          }
+          f.vKind = kind;
+        }
+        return { ok: true, msg: '' };
+      }
+      if (has(ord, s)) {
+        return { ok: false, msg: '間違っていないけど問題文の順番でつくろう。問題文を丁寧に読む練習だよ。' };
+      }
+      return { ok: false, msg: 'まちがっているところがあるよ。\n' + f.hint };
+    };
+
+    // 立式
+    const equations = {
+      a: ['30x+50x=480'],
+      b: ['x÷30=(480−x)÷50'],
+      c: ['(480−x)÷30=x÷50'],
+      d: ['x+y=480', 'x÷30=y÷50']
+    }[cid];
+    const eqOptions = {
+      a: ['30x+50x=480', '30x−50x=480', '30x+50x=240', '30x=50x+480', '30+50x=480', 'x+30+50=480'],
+      b: ['x÷30=(480−x)÷50', 'x÷50=(480−x)÷30', 'x÷30=(480+x)÷50', 'x÷30=x÷50', 'x÷30=480−x÷50', 'x÷30+x÷50=480'],
+      c: ['(480−x)÷30=x÷50', '(480−x)÷50=x÷30', '(480+x)÷30=x÷50', 'x÷30=x÷50', '(480−x)÷30=x', '(480−x)÷30+x÷50=480'],
+      d: ['x+y=480', 'x÷30=y÷50', 'x−y=480', 'x÷50=y÷30', '30x+50y=480', 'x÷30+y÷50=480']
+    }[cid];
+    const eqHint = function (method) {
+      if (cid === 'a') {
+        return method === 'word'
+          ? '言葉の式でつくった式を、文字と数で書きかえよう。Aさんの道のりは30x、Bさんの道のりは50x、全体の道のりは480だったね。'
+          : '道のりに注目しよう。整理した「30x」「50x」をあわせると、全体の480になるんだったね。';
+      }
+      if (cid === 'd') {
+        return method === 'word'
+          ? '2本の式をつくろう。言葉の式を、文字と数で書きかえるよ。Aさんの道のりはx、Bさんの道のりはy、全体の道のりは480、日数は「道のり／速さ」の分数だったね。'
+          : '2本の式をつくろう。1本は2人の道のりの和と全体480の関係、もう1本は2人の日数が等しいことを式にするよ。';
+      }
+      return method === 'word'
+        ? '言葉の式の分数を、文字と数で書きかえよう。日数は「道のり／速さ」の分数だったね。'
+        : 'Aさんの日数とBさんの日数が等しいことを使うよ。整理した日数の分数を「＝」で結ぼう。';
+    };
+
+    const hints = {
+      a: [
+        'xの項どうしをまとめてみよう。',
+        '30x+50x=480 → 80x=480',
+        'x=6。xは歩いた日数。A・Bの距離は「速さ×日数」で求めよう。'
+      ],
+      b: [
+        '分数をなくすために、両辺に30と50の最小公倍数150をかけてみよう。',
+        'x/30=(480−x)/50 の両辺に150をかけると 5x=3(480−x)。かっこをはずして、xの項と数の項をそれぞれ計算してみよう。',
+        '5x=1440−3x → 8x=1440 より x=180。xはAさんの距離。日数は x÷30、Bさんの距離は 480−x で求めよう。'
+      ],
+      c: [
+        '分数をなくすために、両辺に30と50の最小公倍数150をかけてみよう。',
+        '(480−x)/30=x/50 の両辺に150をかけると 5(480−x)=3x。かっこをはずして、xの項と数の項をそれぞれ計算してみよう。',
+        '2400−5x=3x → 8x=2400 より x=300。xはBさんの距離。日数は x÷50、Aさんの距離は 480−x で求めよう。'
+      ],
+      d: [
+        'x÷30=y÷50 の両辺に30と50の最小公倍数150をかけると 5x=3y。',
+        'x+y=480 より y=480−x。これを 5x=3y のyにあてはめて(代入)、xだけの式にしよう。',
+        '5x=3(480−x) → 8x=1440 より x=180、y=480−180=300。xはAさんの距離、yはBさんの距離。日数は x÷30 で求めよう。'
+      ]
+    }[cid];
+
+    return {
+      cells: cells,
+      cellsBy: { table: cells, line: cells },
+      table: table,
+      bars: bars,
+      order: order,
+      wexprs: cid === 'd'
+        ? [{ role: 'W1', pool: pool, hint: wordHint }, { role: 'W2', pool: pool, hint: wordHint }]
+        : [{ role: 'W1', pool: pool, hint: wordHint }],
+      wjudge: wjudge,
+      equations: equations,
+      eqOptions: eqOptions,
+      eqHint: eqHint,
+      hints: hints
+    };
+  }
+};
+
+// ---- 出会い算 問題2: 姉と妹(時間差あり) ----
+PROBLEMS['deai-2'] = {
+  id: 'deai-2',
+  typeId: 'deai',
+  no: 2,
+  text: '午後3時15分に、|姉は|学校を|出発して、|分速60mで|家まで|歩き始めた。|また、|午後3時24分に、|妹は|家を|出発して、|分速50mで|学校まで|散歩を始めた。\n学校から家までの|道のりは|1420mで、|姉と妹が|通る道は|同じであるとき、|2人は|午後3時何分に|出会うか。|また、|2人が出会うのは|学校から|何mの|地点か。',
+  asks: [
+    { label: '出会うのは午後3時', bare: true, unit: '分', value: 32 },
+    { label: '学校から', bare: true, unit: 'm', value: 1020 }
+  ],
+  others: [],
+  xAnswers: { a: 17, b: 8, c: 1020, d: 17, e: 1020 },
+  xMsg: function (cid) {
+    const m = {
+      a: 'xは「姉の歩いた時間」だよ。姉の出発時刻にxをたして、出会う時刻を求めよう。学校からの道のりは、姉の速さ×時間で求めよう。',
+      b: 'xは「妹の歩いた時間」だよ。姉の時間は、そこに9分をたした時間だね。',
+      c: 'xは「姉の歩いた道のり」だよ。道のりを姉の速さでわって、姉の歩いた時間を求めよう。',
+      d: 'xは「姉の歩いた時間」だよ。姉の出発時刻にxをたして、出会う時刻を求めよう。学校からの道のりは、姉の速さ×時間で求めよう。',
+      e: 'xは「姉の歩いた道のり」だよ。道のりを姉の速さでわって、姉の歩いた時間を求めよう。'
+    }[cid];
+    return '「解」と「答え」の組み合わせを確認しよう。\n' + m;
+  },
+  choices: [
+    { id: 'a', label: '姉の歩いた時間をx分とおく' },
+    { id: 'b', label: '妹の歩いた時間をx分とおく' },
+    { id: 'c', label: '姉の歩いた道のりをxmとおく' },
+    { id: 'd', label: '姉の歩いた時間をx分、妹の歩いた時間をy分とおく' },
+    { id: 'e', label: '姉の歩いた道のりをxm、妹の歩いた道のりをymとおく' }
+  ],
+  comments: {
+    word: '言葉の式にすると、道のりの和や時間の関係をたしかめながら式をつくれるね。',
+    line: '線分図は、2人の道のりをあわせると全体になることを目で確かめられるね。',
+    table: '表にすると、速さ・時間・道のりの関係がすっきり整理できるね。',
+    other: 'じっくり考えて答えを出せたね。整理すると、考えがまとまりやすくなるよ。'
+  },
+
+  plan: function (cid) {
+    const D = { a: ['60x', '50(x−9)'], b: ['60(x+9)', '50x'], c: ['x', '1420−x'], d: ['60x', '50y'], e: ['x', 'y'] }[cid];
+    const T = { a: ['x', 'x−9'], b: ['x+9', 'x'], c: ['x÷60', '(1420−x)÷50'], d: ['x', 'y'], e: ['x÷60', 'y÷50'] }[cid];
+    const tHint = {
+      a: [
+        '姉の歩いた時間は、文字でおいた「x」だよ。',
+        '妹は姉より9分あとに出発したよ。妹の時間は、(姉の時間)−(姉が先に歩いた時間) で表そう。'
+      ],
+      b: [
+        '姉は妹より9分先に出発したよ。姉の時間は、(妹の時間)＋(姉が先に歩いた時間) で表そう。',
+        '妹の歩いた時間は、文字でおいた「x」だよ。'
+      ],
+      c: [
+        '時間は、(道のり)÷(速さ) で表すよ。姉の道のりは「x」、速さは60だったね。分数で書こう。',
+        '時間は、(道のり)÷(速さ) で表すよ。妹の道のりは「1420−x」、速さは50だったね。分数で書こう。'
+      ],
+      d: [
+        '姉の歩いた時間は、文字でおいた「x」だよ。',
+        '妹の歩いた時間は、文字でおいた「y」だよ。'
+      ],
+      e: [
+        '時間は、(道のり)÷(速さ) で表すよ。姉の道のりは「x」、速さは60だったね。分数で書こう。',
+        '時間は、(道のり)÷(速さ) で表すよ。妹の道のりは「y」、速さは50だったね。分数で書こう。'
+      ]
+    }[cid];
+    const dHint = {
+      a: [
+        '道のりは、(速さ) × (時間) で表すよ。姉の速さは60、時間は「x」だったね。',
+        '道のりは、(速さ) × (時間) で表すよ。妹の速さは50、時間は「x−9」だったね。「50(x−9)」のようにかっこをつけて書こう。'
+      ],
+      b: [
+        '道のりは、(速さ) × (時間) で表すよ。姉の速さは60、時間は「x+9」だったね。「60(x+9)」のようにかっこをつけて書こう。',
+        '道のりは、(速さ) × (時間) で表すよ。妹の速さは50、時間は「x」だったね。'
+      ],
+      c: [
+        '姉の歩いた道のりは、文字でおいた「x」だよ。',
+        '2人の道のりの和が全体の1420mだよ。妹の道のりは、(全体)−(姉の道のり) で表そう。'
+      ],
+      d: [
+        '道のりは、(速さ) × (時間) で表すよ。姉の速さは60、時間は「x」だったね。',
+        '道のりは、(速さ) × (時間) で表すよ。妹の速さは50、時間は「y」だったね。'
+      ],
+      e: [
+        '姉の歩いた道のりは、文字でおいた「x」だよ。',
+        '妹の歩いた道のりは、文字でおいた「y」だよ。'
+      ]
+    }[cid];
+
+    const cells = {
+      vA: { kind: 'expr', ans: '60', hint: '姉の速さは、問題文の「分速60m」の60だよ。' },
+      vB: { kind: 'expr', ans: '50', hint: '妹の速さは、問題文の「分速50m」の50だよ。' },
+      dT: { kind: 'expr', ans: '1420', hint: '学校から家までの道のり1420mが、2人の道のりの和だよ。' },
+      diff: { kind: 'expr', ans: '9', hint: '姉が先に歩いた時間は、姉の出発3時15分から、妹の出発3時24分までの9分だよ。' },
+      dA: { kind: 'expr', ans: D[0], hint: dHint[0] },
+      dB: { kind: 'expr', ans: D[1], hint: dHint[1] },
+      tA: { kind: 'expr', ans: T[0], hint: tHint[0] },
+      tB: { kind: 'expr', ans: T[1], hint: tHint[1] }
+    };
+
+    const four = true;
+    const table = {
+      cols: four ? ['姉', '妹', '和', '差'] : ['姉', '妹', '差'],
+      rows: [
+        { label: '道のり(m)', keys: four ? ['dA', 'dB', 'dT', null] : ['dA', 'dB', null] },
+        { label: '速さ(m/分)', keys: four ? ['vA', 'vB', null, null] : ['vA', 'vB', null] },
+        { label: '時間(分)', keys: four ? ['tA', 'tB', null, 'diff'] : ['tA', 'tB', 'diff'] }
+      ]
+    };
+
+    const bars = [
+      {
+        title: '', inline: true, widthPct: 100, totalLabel: '全体の道のり', total: 'dT',
+        parts: [
+          { label: '姉の道のり', key: 'dA', w: 50, bg: 'var(--main-soft)' },
+          { label: '妹の道のり', key: 'dB', w: 50, bg: 'var(--marker-soft)' }
+        ],
+        under: [
+          {
+            w: 50,
+            items: [
+              { label: '速さ', key: 'vA' },
+              { label: '時間', key: 'tA' },
+              { label: '先に歩いた時間', key: 'diff' }
+            ]
+          },
+          { w: 50, items: [{ label: '速さ', key: 'vB' }, { label: '時間', key: 'tB' }] }
+        ]
+      }
+    ];
+
+    const order = {
+      table: {
+        a: ['vA', 'vB', 'diff', 'tA', 'tB', 'dA', 'dB', 'dT'],
+        b: ['vA', 'vB', 'dT', 'diff', 'tB', 'tA', 'dB', 'dA'],
+        c: ['vA', 'vB', 'dT', 'dA', 'dB', 'tA', 'tB', 'diff'],
+        d: ['vA', 'vB', 'dT', 'diff', 'tA', 'tB', 'dA', 'dB'],
+        e: ['vA', 'vB', 'dT', 'dA', 'dB', 'tA', 'tB', 'diff']
+      }[cid],
+      line: {
+        a: ['dT', 'vA', 'tA', 'dA', 'diff', 'vB', 'tB', 'dB'],
+        b: ['dT', 'vB', 'tB', 'dB', 'vA', 'diff', 'tA', 'dA'],
+        c: ['dT', 'dA', 'vA', 'tA', 'dB', 'vB', 'tB', 'diff'],
+        d: ['dT', 'vA', 'tA', 'dA', 'vB', 'tB', 'dB', 'diff'],
+        e: ['dT', 'dA', 'vA', 'tA', 'dB', 'vB', 'tB', 'diff']
+      }[cid]
+    };
+
+    // 言葉の式
+    const WA = '姉の道のり';
+    const WB = '妹の道のり';
+    const WT = '全体の道のり';
+    const WD = '姉が先に歩いた時間';
+    const swp = function (t) {
+      const i = t.indexOf('=');
+      return t.slice(i + 1).concat(['='], t.slice(0, i));
+    };
+    let acc;
+    let ord = [];
+    let pool;
+    let wordHint;
+    let accR = null;
+    let wexprs = null;
+    if (cid === 'd' || cid === 'e') {
+      const WTA = '姉の時間';
+      const WTB = '妹の時間';
+      const L = cid === 'd' ? [WTA] : wordFrac([WA], ['姉の速さ']);
+      const R = cid === 'd' ? [WTB] : wordFrac([WB], ['妹の速さ']);
+      const d = [WD];
+      const sum = [WA, '+', WB, '=', WT];
+      accR = {
+        W1: [sum, swp(sum)],
+        W2: [
+          L.concat(['−'], R, ['='], d),
+          d.concat(['='], L, ['−'], R),
+          L.concat(['='], R, ['+'], d),
+          R.concat(['+'], d, ['='], L),
+          R.concat(['='], L, ['−'], d),
+          L.concat(['−'], d, ['='], R)
+        ]
+      };
+      pool = cid === 'd'
+        ? [WA, WB, WT, WTA, WTB, WD]
+        : [WA, WB, WT, '姉の速さ', '妹の速さ', WD];
+      wexprs = [
+        {
+          role: 'W1', pool: pool,
+          hint: '2人は向かい合って歩くから、2人の道のりをあわせると全体の道のりになるよ。「姉の道のり」「妹の道のり」「全体の道のり」の関係を、式にしよう。'
+        },
+        {
+          role: 'W2', pool: pool,
+          hint: '時間に注目しよう。姉は妹より、姉が先に歩いた時間だけ長く歩くよ。' +
+            (cid === 'e' ? '時間は「道のり／速さ」だったね。' : '') +
+            '「姉の時間」「妹の時間」「姉が先に歩いた時間」の関係を、式にしよう。'
+        }
+      ];
+    } else if (cid === 'c') {
+      const fA = wordFrac([WA], ['姉の速さ']);
+      const fB = wordFrac([WT, '−', WA], ['妹の速さ']);
+      const d = [WD];
+      acc = [
+        fA.concat(['−'], fB, ['='], d),
+        d.concat(['='], fA, ['−'], fB),
+        fA.concat(['='], fB, ['+'], d),
+        fB.concat(['+'], d, ['='], fA),
+        fB.concat(['='], fA, ['−'], d),
+        fA.concat(['−'], d, ['='], fB)
+      ];
+      pool = [WA, WB, WT, '姉の速さ', '妹の速さ', WD];
+      wordHint = '時間に注目しよう。姉は妹より、姉が先に歩いた時間だけ長く歩くよ。時間は「道のり／速さ」だったね。妹の道のりは、全体の道のりを使った言葉の式で表そう。';
+    } else {
+      const k = [WA, '+', WB, '=', WT];
+      const o = [WB, '+', WA, '=', WT];
+      acc = [k, swp(k)];
+      ord = [o, swp(o)];
+      pool = [WA, WB, WT];
+      wordHint = '2人は向かい合って歩くから、2人の道のりをあわせると全体の道のりになるよ。「姉の道のり」「妹の道のり」「全体の道のり」の関係を、式にしよう。';
+    }
+    const has = function (list, s) {
+      return list.some(function (t) { return t.join(',') === s; });
+    };
+    const wjudge = function (f) {
+      const s = f.tokens.join(',');
+      if (has(accR ? accR[f.role] : acc, s)) {
+        return { ok: true, msg: '' };
+      }
+      if (has(ord, s)) {
+        return { ok: false, msg: '間違っていないけど問題文の順番でつくろう。問題文を丁寧に読む練習だよ。' };
+      }
+      return { ok: false, msg: 'まちがっているところがあるよ。\n' + f.hint };
+    };
+
+    // 立式
+    const equations = {
+      a: ['60x+50(x−9)=1420'],
+      b: ['60(x+9)+50x=1420'],
+      c: ['x÷60−(1420−x)÷50=9', 'x÷60=(1420−x)÷50+9', '(1420−x)÷50=x÷60−9'],
+      d: ['60x+50y=1420', 'x−y=9'],
+      e: ['x+y=1420', 'x÷60−y÷50=9']
+    }[cid];
+    const eqOptions = {
+      a: ['60x+50(x−9)=1420', '60x+50(x+9)=1420', '60x−50(x−9)=1420', '60x+50(x−9)=710', '60x+50x−9=1420', '60x=50(x−9)+1420'],
+      b: ['60(x+9)+50x=1420', '60(x−9)+50x=1420', '60(x+9)−50x=1420', '60(x+9)+50x=710', '60x+9+50x=1420', '60(x+9)=50x+1420'],
+      c: ['x÷60−(1420−x)÷50=9', 'x÷60=(1420−x)÷50+9', '(1420−x)÷50=x÷60−9', 'x÷60+(1420−x)÷50=9',
+        'x÷60−(1420+x)÷50=9', 'x÷50−(1420−x)÷60=9', 'x÷60−(1420−x)÷50=1420'],
+      d: ['60x+50y=1420', 'x−y=9', '60x−50y=1420', 'x+y=9', '60x+50y=9', 'x−y=1420'],
+      e: ['x+y=1420', 'x÷60−y÷50=9', 'x−y=1420', 'x÷60+y÷50=9', 'x÷50−y÷60=9', 'x+y=9']
+    }[cid];
+    const eqHint = function (method) {
+      if (cid === 'd' || cid === 'e') {
+        return method === 'word'
+          ? '2本の式をつくろう。言葉の式を、文字と数で書きかえるよ。' +
+            (cid === 'd'
+              ? '姉の道のりは60x、妹の道のりは50y、全体は1420、姉が先に歩いた時間は9だったね。'
+              : '姉の道のりはx、妹の道のりはy、時間は「道のり／速さ」の分数、姉が先に歩いた時間は9だったね。')
+          : '2本の式をつくろう。1本は2人の道のりの和と全体1420の関係、もう1本は2人の時間の差9の関係を式にするよ。';
+      }
+      if (cid === 'c') {
+        return method === 'word'
+          ? '言葉の式の分数を、文字と数で書きかえよう。時間は「道のり／速さ」の分数、姉が先に歩いた時間は9だったね。'
+          : '時間に注目しよう。整理した姉の時間と妹の時間の差が、姉が先に歩いた時間9になるんだったね。';
+      }
+      return method === 'word'
+        ? '言葉の式でつくった式を、文字と数で書きかえよう。姉の道のりは' + D[0] + '、妹の道のりは' + D[1] + '、全体の道のりは1420だったね。'
+        : '道のりに注目しよう。整理した「' + D[0] + '」「' + D[1] + '」をあわせると、全体の1420になるんだったね。';
+    };
+
+    const hints = {
+      a: [
+        'かっこをはずして(分配法則)、xの項と数の項をそれぞれ計算してみよう。',
+        '60x+50(x−9)=1420 → 60x+50x−450=1420 → 110x−450=1420',
+        '110x=1870 より x=17。xは姉の歩いた時間(分)。姉の出発時刻に17分をたして出会う時刻を、姉の速さ60と時間17から学校からの道のりを求めよう。'
+      ],
+      b: [
+        'かっこをはずして(分配法則)、xの項と数の項をそれぞれ計算してみよう。',
+        '60(x+9)+50x=1420 → 60x+540+50x=1420 → 110x+540=1420',
+        '110x=880 より x=8。xは妹の歩いた時間。姉の時間は 8+9=17分。姉の出発時刻に17分をたして出会う時刻を、姉の道のりから学校からの道のりを求めよう。'
+      ],
+      c: [
+        '分数をなくすために、両辺に60と50の最小公倍数300をかけてみよう。',
+        'x/60−(1420−x)/50=9 の両辺に300をかけると 5x−6(1420−x)=2700。かっこをはずして、xの項と数の項をそれぞれ計算してみよう。',
+        '5x−8520+6x=2700 → 11x=11220 より x=1020。xは姉の歩いた道のり(学校からの道のり)。姉の時間 1020÷60 から、出会う時刻を求めよう。'
+      ],
+      d: [
+        'x−y=9 より x=y+9 だね。これを 60x+50y=1420 のxにあてはめて(代入)、yだけの式にしよう。',
+        '60(y+9)+50y=1420 → 60y+540+50y=1420 → 110y+540=1420',
+        '110y=880 より y=8、x=y+9=17。xは姉の歩いた時間(分)。姉の出発時刻に17分をたして出会う時刻を、姉の速さ60と時間17から学校からの道のりを求めよう。'
+      ],
+      e: [
+        'x÷60−y÷50=9 の分数をなくすために、両辺に60と50の最小公倍数300をかけてみよう。',
+        '5x−6y=2700 になるよ。x+y=1420 より y=1420−x だから、これを代入しよう。',
+        '5x−6(1420−x)=2700 → 11x=11220 より x=1020。xは姉の歩いた道のり(学校からの道のり)。姉の時間 1020÷60 から、出会う時刻を求めよう。'
+      ]
+    }[cid];
+
+    return {
+      cells: cells,
+      cellsBy: { table: cells, line: cells },
+      table: table,
+      bars: bars,
+      order: order,
+      wexprs: wexprs || [{ role: 'W1', pool: pool, hint: wordHint }],
+      wjudge: wjudge,
+      equations: equations,
+      eqAny: cid === 'c',
+      eqOptions: eqOptions,
+      eqHint: eqHint,
+      hints: hints
+    };
+  }
+};
+
+// ---- 出会い算 問題3: 池の周り(単位をそろえる) ----
+PROBLEMS['deai-3'] = {
+  id: 'deai-3',
+  typeId: 'deai',
+  no: 3,
+  text: 'AさんとBさんが|池の周りを|歩く。|Aさんは|時速4km、|Bさんは|時速5kmで、|同時刻に|同地点から|反対方向に|進んだところ、|進み始めてから、|35分後に|2人は|出会った。このとき、|池の周りは|1周何mか。',
+  asks: [{ label: '池の周りは', bare: true, unit: 'm', value: 5250 }],
+  others: [],
+  xAnswers: { a: 5.25 },
+  xMsg: function (cid) {
+    return '「解」と「答え」の組み合わせを確認しよう。\nxは「km」で表した池の周りの長さだよ。求めるのはmだから、単位を直そう。';
+  },
+  choices: [
+    { id: 'a', label: '池の周りの長さをxkmとおく' },
+    { id: 'b', label: '池の周りの長さをxmとおく' }
+  ],
+  comments: {
+    word: '言葉の式にすると、2人の道のりの和が池の周りになる関係をたしかめながら式をつくれるね。',
+    line: '線分図は、2人の道のりをあわせると池の周りになることを目で確かめられるね。',
+    table: '表にすると、速さ・時間・道のりの関係と、単位のそろえ方がすっきり整理できるね。',
+    other: 'じっくり考えて答えを出せたね。整理すると、考えがまとまりやすくなるよ。'
+  },
+
+  plan: function (cid) {
+    const isA = cid === 'a';
+    const vA = isA ? '4' : '4000÷60';
+    const vB = isA ? '5' : '5000÷60';
+    const t = isA ? '35÷60' : '35';
+    const dA = isA ? '4×35÷60' : '4000÷60×35';
+    const dB = isA ? '5×35÷60' : '5000÷60×35';
+    const vHint = function (who, n) {
+      return isA
+        ? who + 'の速さは、問題文の「時速' + n + 'km」の' + n + 'だよ。'
+        : who + 'の速さは、時速' + n + 'kmを分速(m/分)に直すよ。' + n + 'km＝' + n + '000mで、1時間＝60分だったね。分数で書こう。';
+    };
+    const tHint = isA
+      ? '時間の単位は「時間」にそろえるよ。35分は、35÷60時間だね。分数で書こう。'
+      : '時間の単位は「分」だよ。問題文の「35分後」の35だね。';
+    const dHint = function (who, v) {
+      return '道のりは、(速さ) × (時間) で表すよ。' + who + 'の速さは「' + v + '」、時間は「' + t +
+        '」だったね。' + (isA ? '' : '単位はmだよ。');
+    };
+
+    const cells = {
+      vA: { kind: 'expr', ans: vA, hint: vHint('Aさん', 4) },
+      vB: { kind: 'expr', ans: vB, hint: vHint('Bさん', 5) },
+      tA: { kind: 'expr', ans: t, hint: tHint },
+      tB: { kind: 'expr', ans: t, hint: tHint },
+      dA: { kind: 'expr', ans: dA, hint: dHint('Aさん', vA) },
+      dB: { kind: 'expr', ans: dB, hint: dHint('Bさん', vB) },
+      dT: {
+        kind: 'expr', ans: 'x',
+        hint: '池の周りの長さは、文字でおいた「x」だよ。2人は反対方向に進んで出会うから、2人の道のりの和が池の周りだね。'
+      }
+    };
+
+    const table = {
+      cols: ['Aさん', 'Bさん', '和'],
+      rows: [
+        { label: isA ? '道のり(km)' : '道のり(m)', keys: ['dA', 'dB', 'dT'] },
+        { label: isA ? '速さ(km/時)' : '速さ(m/分)', keys: ['vA', 'vB', null] },
+        { label: isA ? '時間(時間)' : '時間(分)', keys: ['tA', 'tB', null] }
+      ]
+    };
+
+    const bars = [
+      {
+        title: '', inline: true, widthPct: 100, totalLabel: '池の周りの長さ', total: 'dT',
+        parts: [
+          { label: 'Aさんの道のり', key: 'dA', w: 50, bg: 'var(--main-soft)' },
+          { label: 'Bさんの道のり', key: 'dB', w: 50, bg: 'var(--marker-soft)' }
+        ],
+        under: [
+          { w: 50, items: [{ label: '速さ', key: 'vA' }, { label: '時間', key: 'tA' }] },
+          { w: 50, items: [{ label: '速さ', key: 'vB' }, { label: '時間', key: 'tB' }] }
+        ]
+      }
+    ];
+
+    const order = {
+      table: ['vA', 'vB', 'tA', 'tB', 'dA', 'dB', 'dT'],
+      line: ['dT', 'vA', 'tA', 'dA', 'vB', 'tB', 'dB']
+    };
+
+    // 言葉の式
+    const WA = 'Aさんの道のり';
+    const WB = 'Bさんの道のり';
+    const WL = '池の周りの長さ';
+    const swp = function (tk) {
+      const i = tk.indexOf('=');
+      return tk.slice(i + 1).concat(['='], tk.slice(0, i));
+    };
+    const k = [WA, '+', WB, '=', WL];
+    const o = [WB, '+', WA, '=', WL];
+    const has = function (list, s) {
+      return list.some(function (tk) { return tk.join(',') === s; });
+    };
+    const wordHint = '2人は反対方向に進んで出会うから、2人の道のりをあわせると池の周りの長さになるよ。「Aさんの道のり」「Bさんの道のり」「池の周りの長さ」の関係を、式にしよう。';
+    const wjudge = function (f) {
+      const s = f.tokens.join(',');
+      if (has([k, swp(k)], s)) {
+        return { ok: true, msg: '' };
+      }
+      if (has([o, swp(o)], s)) {
+        return { ok: false, msg: '間違っていないけど問題文の順番でつくろう。問題文を丁寧に読む練習だよ。' };
+      }
+      return { ok: false, msg: 'まちがっているところがあるよ。\n' + f.hint };
+    };
+
+    // 立式
+    const equations = [isA ? '4×35÷60+5×35÷60=x' : '4000÷60×35+5000÷60×35=x'];
+    const eqOptions = isA
+      ? ['4×35÷60+5×35÷60=x', '4×35+5×35=x', '4×35÷60−5×35÷60=x', '4×60÷35+5×60÷35=x',
+        '4×35÷60+5×35÷60=x÷1000', '4×35÷60=5×35÷60+x']
+      : ['4000÷60×35+5000÷60×35=x', '4000×60×35+5000×60×35=x', '4000÷60×35−5000÷60×35=x',
+        '4000÷60+5000÷60=x', '4000×35+5000×35=x', '4000÷60×35+5000÷60×35=x÷1000'];
+    const eqHint = function (method) {
+      return method === 'word'
+        ? '言葉の式を、文字と数で書きかえよう。Aさんの道のりは「' + dA + '」、Bさんの道のりは「' + dB + '」、池の周りの長さは「x」だったね。'
+        : '道のりに注目しよう。整理した「' + dA + '」と「' + dB + '」をあわせると、池の周りの「x」になるんだったね。';
+    };
+
+    const hints = isA
+      ? [
+        '35分は、35÷60時間だよ。左辺を先に計算してみよう。',
+        '4×35÷60+5×35÷60=x → 140÷60+175÷60=x → 315÷60=x',
+        'x=5.25。xはkm。求めるのはmだから、1000をかけて単位を直そう。'
+      ]
+      : [
+        '時速を分速に直そう。時速4km＝4000m÷60分 だよ。左辺を先に計算してみよう。',
+        '4000÷60×35+5000÷60×35=x → 140000÷60+175000÷60=x → 315000÷60=x',
+        '約分して x=5250。xはm。求める池の周りの長さだよ。'
+      ];
+
+    return {
+      cells: cells,
+      cellsBy: { table: cells, line: cells },
+      table: table,
+      bars: bars,
+      order: order,
+      wexprs: [{ role: 'W1', pool: [WA, WB, WL], hint: wordHint }],
+      wjudge: wjudge,
+      equations: equations,
+      eqOptions: eqOptions,
+      eqHint: eqHint,
+      hints: hints
+    };
+  }
+};
+
+// ---- 出会い算 問題4: 忘れ物(自転車で引き返す) ----
+PROBLEMS['deai-4'] = {
+  id: 'deai-4',
+  typeId: 'deai',
+  no: 4,
+  text: 'Aさんは|午前7時に、|分速150mで|家から駅へ|自転車で|向かったが、|途中で|忘れ物に|気づき、|分速180mで|引き返した。Aさんが|引き返すのと|同時に、|母が|Aさんの|忘れ物に|気がつき、|分速90mで|Aさんを|追いかけたので、|2人は|午前7時14分に|出会うことが|できた。|2人が|忘れ物に|気がついたとき、|Aさんが|進んでいた|道のりは|何mか。',
+  asks: [{ label: '引き返したとき進んでいた道のりは', bare: true, unit: 'm', value: 1350 }],
+  others: [],
+  xAnswers: { a: [9, 5], b: [5, 9] },
+  xMsg: function (cid) {
+    const m = {
+      a: 'xは「Aさんの行きの時間」だよ。行きの速さ150をかけて、行きの道のりを求めよう。',
+      b: 'xは「Aさんの戻りの時間」だよ。行きの時間は、14分からそれをひいた時間だね。行きの速さ150をかけて、道のりを求めよう。'
+    }[cid];
+    return '「解」と「答え」の組み合わせを確認しよう。\n' + m;
+  },
+  choices: [
+    { id: 'a', label: 'Aさんの行きの時間をx分とおく' },
+    { id: 'b', label: 'Aさんの戻りの時間をx分とおく' },
+    { id: 'c', label: 'Aさんの行きの道のりをxmとおく' }
+  ],
+  comments: {
+    word: '言葉の式にすると、「行きの道のり＝戻りの道のり＋母の道のり」の関係をたしかめながら式をつくれるね。',
+    line: '線分図は、戻りと母の道のりをあわせると行きの道のりになることを目で確かめられるね。',
+    table: '表にすると、3つの動きの速さ・時間・道のりがすっきり整理できるね。',
+    other: 'じっくり考えて答えを出せたね。整理すると、考えがまとまりやすくなるよ。'
+  },
+
+  plan: function (cid) {
+    const T1 = { a: 'x', b: '14−x', c: 'x÷150' }[cid];
+    const T2 = { a: '14−x', b: 'x', c: '14−x÷150' }[cid];
+    const D1 = cid === 'c' ? 'x' : coef(150, T1);
+    const D2 = coef(180, T2);
+    const DM = coef(90, T2);
+    const paren = function (d) {
+      return /^[xy0-9]+$/.test(d.replace(/^\d+/, '')) ? '' : '「' + d + '」のようにかっこをつけて書こう。';
+    };
+
+    const t1Hint = {
+      a: '行きの時間は、文字でおいた「x」だよ。',
+      b: '行きの時間は、(全体の14分)−(戻りの時間) で表すよ。7時から7時14分までが14分で、戻りの時間は「x」だったね。',
+      c: '時間は、(道のり)÷(速さ) で表すよ。行きの道のりは「x」、速さは150だったね。分数で書こう。'
+    }[cid];
+    const t2Hint = {
+      a: '戻りの時間は、(全体の14分)−(行きの時間) で表すよ。7時から7時14分までが14分で、行きの時間は「x」だったね。',
+      b: '戻りの時間は、文字でおいた「x」だよ。',
+      c: '戻りの時間は、(全体の14分)−(行きの時間) で表すよ。行きの時間は「x÷150」だったね。'
+    }[cid];
+    const d1Hint = {
+      a: '道のりは、(速さ) × (時間) で表すよ。行きの速さは150、時間は「x」だったね。',
+      b: '道のりは、(速さ) × (時間) で表すよ。行きの速さは150、時間は「14−x」だったね。' + paren(D1),
+      c: '行きの道のりは、文字でおいた「x」だよ。'
+    }[cid];
+
+    const cells = {
+      vA1: { kind: 'expr', ans: '150', hint: '行きの速さは、問題文の「分速150m」の150だよ。' },
+      vA2: { kind: 'expr', ans: '180', hint: '戻りの速さは、問題文の「分速180m」の180だよ。' },
+      vM: { kind: 'expr', ans: '90', hint: '母の速さは、問題文の「分速90m」の90だよ。' },
+      tA1: { kind: 'expr', ans: T1, hint: t1Hint },
+      tA2: { kind: 'expr', ans: T2, hint: t2Hint },
+      tM: {
+        kind: 'expr', ans: T2,
+        hint: '母は、Aさんが引き返すのと同時に出発して、2人が出会うまで歩くよ。母の時間は、Aさんの戻りの時間と同じ「' + T2 + '」だよ。'
+      },
+      dA1: { kind: 'expr', ans: D1, hint: d1Hint },
+      dA2: {
+        kind: 'expr', ans: D2,
+        hint: '道のりは、(速さ) × (時間) で表すよ。戻りの速さは180、時間は「' + T2 + '」だったね。' + paren(D2)
+      },
+      dM: {
+        kind: 'expr', ans: DM,
+        hint: '道のりは、(速さ) × (時間) で表すよ。母の速さは90、時間は「' + T2 + '」だったね。' + paren(DM)
+      }
+    };
+
+    const table = {
+      cols: ['A(行き)', 'A(戻り)', '母'],
+      rows: [
+        { label: '道のり(m)', keys: ['dA1', 'dA2', 'dM'] },
+        { label: '速さ(m/分)', keys: ['vA1', 'vA2', 'vM'] },
+        { label: '時間(分)', keys: ['tA1', 'tA2', 'tM'] }
+      ]
+    };
+
+    // 線分図: 行きの道のり = 戻りの道のり + 母の道のり
+    const bars = [
+      {
+        title: '', inline: true, widthPct: 100, totalLabel: 'Aさんの行きの道のり', total: 'dA1',
+        parts: [
+          { label: 'Aさんの戻り', key: 'dA2', w: 60, bg: 'var(--main-soft)' },
+          { label: '母', key: 'dM', w: 40, bg: 'var(--marker-soft)' }
+        ],
+        under: [
+          { w: 60, items: [{ label: '戻りの速さ', key: 'vA2' }, { label: '時間', key: 'tA2' }] },
+          { w: 40, items: [{ label: '母の速さ', key: 'vM' }, { label: '時間', key: 'tM' }] }
+        ],
+        extra: { label: '行きの速さ', key: 'vA1', left: true },
+        bottom: { label: '行きの時間', key: 'tA1' }
+      }
+    ];
+
+    const order = {
+      table: cid === 'c'
+        ? ['vA1', 'vA2', 'vM', 'dA1', 'tA1', 'tA2', 'tM', 'dA2', 'dM']
+        : ['vA1', 'vA2', 'vM', 'tA1', 'tA2', 'tM', 'dA1', 'dA2', 'dM'],
+      line: cid === 'c'
+        ? ['dA1', 'vA1', 'tA1', 'vA2', 'tA2', 'dA2', 'vM', 'tM', 'dM']
+        : ['vA1', 'tA1', 'dA1', 'vA2', 'tA2', 'dA2', 'vM', 'tM', 'dM']
+    };
+
+    // 言葉の式
+    const WA = 'Aさんの行きの道のり';
+    const WB = 'Aさんの戻りの道のり';
+    const WM = '母の道のり';
+    const swp = function (t) {
+      const i = t.indexOf('=');
+      return t.slice(i + 1).concat(['='], t.slice(0, i));
+    };
+    const good = [
+      [WA, '=', WB, '+', WM],
+      [WA, '−', WB, '=', WM]
+    ];
+    const ord = [
+      [WA, '=', WM, '+', WB],
+      [WA, '−', WM, '=', WB]
+    ];
+    const has = function (list, s) {
+      return list.some(function (t) {
+        return t.join(',') === s || swp(t).join(',') === s;
+      });
+    };
+    const wordHint = '2人は向かい合って進んで出会うよ。出会った地点まで、Aさんが引き返した道のりと母が歩いた道のりをあわせると、Aさんの行きの道のりになるね。「行きの道のり」「戻りの道のり」「母の道のり」の関係を、式にしよう。';
+    const wjudge = function (f) {
+      const s = f.tokens.join(',');
+      if (has(good, s)) {
+        return { ok: true, msg: '' };
+      }
+      if (has(ord, s)) {
+        return { ok: false, msg: '間違っていないけど問題文の順番でつくろう。問題文を丁寧に読む練習だよ。' };
+      }
+      return { ok: false, msg: 'まちがっているところがあるよ。\n' + f.hint };
+    };
+
+    // 立式
+    const eqMain = cid === 'c' ? D2 + '+' + DM + '=' + D1 : D1 + '=' + D2 + '+' + DM;
+    const equations = [eqMain];
+    const eqOptions = {
+      a: [eqMain, '150x=180(14−x)−90(14−x)', '150x=180x+90x', '150(14−x)=180x+90x',
+        '150x+180(14−x)=90(14−x)', '150x=180(14+x)+90(14+x)', '150x=180(14−x)+90x'],
+      b: [eqMain, '150(14−x)=180x−90x', '150x=180x+90x', '150x=180(14−x)+90(14−x)',
+        '150(14−x)+180x=90x', '150(14+x)=180x+90x', '150(14−x)=180x+90'],
+      c: [eqMain, '180(14−x÷150)−90(14−x÷150)=x', '180(14−x÷150)+90(14−x÷150)=x÷150',
+        '180(14−x)+90(14−x)=x', '180(14+x÷150)+90(14+x÷150)=x', '180x÷150+90x÷150=x']
+    }[cid];
+    const eqHint = function (method) {
+      return method === 'word'
+        ? '言葉の式を、文字と数で書きかえよう。行きの道のりは「' + D1 + '」、戻りの道のりは「' + D2 + '」、母の道のりは「' + DM + '」だったね。'
+        : '道のりに注目しよう。整理した「' + D2 + '」と「' + DM + '」をあわせると、行きの「' + D1 + '」になるんだったね。';
+    };
+
+    const hints = {
+      a: [
+        'かっこをはずして(分配法則)、xの項と数の項をそれぞれ計算してみよう。',
+        '150x=180(14−x)+90(14−x) → 150x=2520−180x+1260−90x → 150x=3780−270x',
+        '420x=3780 より x=9。xは行きの時間(分)。行きの速さ150と時間9から、行きの道のりを求めよう。'
+      ],
+      b: [
+        'かっこをはずして(分配法則)、xの項と数の項をそれぞれ計算してみよう。',
+        '150(14−x)=180x+90x → 2100−150x=270x',
+        '420x=2100 より x=5。xは戻りの時間。行きの時間は 14−5=9分。行きの速さ150と時間9から、行きの道のりを求めよう。'
+      ],
+      c: [
+        '分数をなくすために、両辺に150をかけてみよう。',
+        '180(14−x/150)+90(14−x/150)=x の両辺に150をかけると 180(2100−x)+90(2100−x)=150x。かっこをはずして計算してみよう。',
+        '567000−270x=150x → 420x=567000 より x=1350。xは行きの道のり。求める答えだよ。'
+      ]
+    }[cid];
+
+    return {
+      cells: cells,
+      cellsBy: { table: cells, line: cells },
+      table: table,
+      bars: bars,
+      order: order,
+      wexprs: [{ role: 'W1', pool: [WA, WB, WM, '行きの時間', '戻りの時間'], hint: wordHint }],
+      wjudge: wjudge,
+      equations: equations,
+      eqAny: true,
+      eqOptions: eqOptions,
+      eqHint: eqHint,
+      hints: hints
+    };
+  }
+};
+
+// ---- 出会い算 問題5: 3人(AさんとCさんは同じ向き、Bさんは逆向き) ----
+PROBLEMS['deai-5'] = {
+  id: 'deai-5',
+  typeId: 'deai',
+  no: 5,
+  text: 'AさんとBさんとCさんの|3人は、|それぞれ、|分速100m、|80m、|60mで進む。\nAさんとCさんは|P地点から|Q地点へ、|Bさんは|Q地点から|P地点へ、|それぞれ|同時に|出発した。\nすると、|Bさんは|Aさんと|出会ってから|4分後に、|今度は|Cさんと|出会った。\nこのとき、|P地点とQ地点の間の距離は|何mか。',
+  asks: [{ label: 'P地点とQ地点の間の距離は', bare: true, unit: 'm', value: 2520 }],
+  others: [],
+  xAnswers: { a: 14, b: 18 },
+  xMsg: function (cid) {
+    const m = {
+      a: 'xは「Aさんと出会うまでの時間」だよ。BさんとAさんの速さの和をかけて、距離を求めよう。',
+      b: 'xは「Cさんと出会うまでの時間」だよ。BさんとCさんの速さの和をかけて、距離を求めよう。'
+    }[cid];
+    return '「解」と「答え」の組み合わせを確認しよう。\n' + m;
+  },
+  choices: [
+    { id: 'a', label: 'Aさんと出会うまでの時間をx分とおく' },
+    { id: 'b', label: 'Cさんと出会うまでの時間をx分とおく' },
+    { id: 'c', label: 'P地点とQ地点の間の距離をxmとおく' }
+  ],
+  comments: {
+    word: '言葉の式にすると、2回の出会いで「道のりの和が全体になる」関係をたしかめながら式をつくれるね。',
+    line: '線分図は、2回の出会いで全体の長さが同じになることを目で確かめられるね。',
+    table: '表にすると、2回の出会いを並べて整理できるね。',
+    other: 'じっくり考えて答えを出せたね。整理すると、考えがまとまりやすくなるよ。'
+  },
+
+  plan: function (cid) {
+    const isC = cid === 'c';
+    const P = function (e) {
+      return /^[xy0-9]+$/.test(e) ? e : '(' + e + ')';
+    };
+    const T = { a: ['x', 'x+4'], b: ['x−4', 'x'], c: ['x÷(80+100)', 'x÷(80+60)'] }[cid];
+    const who = ['Aさん', 'Cさん'];
+    const vP = ['100', '60'];
+    const dB = [80, 80].map(function (v, i) { return v + P(T[i]); });
+    const dP = [100, 60].map(function (v, i) { return v + P(T[i]); });
+    const L = isC ? ['x', 'x'] : [dB[0] + '+' + dP[0], dB[1] + '+' + dP[1]];
+
+    const tHint = function (i) {
+      if (isC) {
+        return '時間は、(道のり)÷(速さの和) で表すよ。Bさんと' + who[i] + 'は向かい合って進むから、速さの和は80+' + vP[i] +
+          'だったね。道のりは「x」。分数で書こう。';
+      }
+      if (cid === 'a') {
+        return i === 0
+          ? '時間は、文字でおいた「x」だよ。Aさんと出会うまでの時間だね。'
+          : 'Cさんと出会うのは、Aさんと出会った4分後だよ。(Aさんと出会うまでの時間)＋4 で表そう。';
+      }
+      return i === 1
+        ? '時間は、文字でおいた「x」だよ。Cさんと出会うまでの時間だね。'
+        : 'Aさんと出会うのは、Cさんと出会う4分前だよ。(Cさんと出会うまでの時間)−4 で表そう。';
+    };
+    const dHint = function (name, v, t) {
+      return '道のりは、(速さ) × (時間) で表すよ。' + name + 'の速さは' + v + '、時間は「' + t + '」だったね。' +
+        (/^[xy0-9]+$/.test(t) ? '' : '「' + v + P(t) + '」のようにかっこをつけて書こう。');
+    };
+
+    const cells = {};
+    [0, 1].forEach(function (i) {
+      const n = i + 1;
+      cells['vB' + n] = { kind: 'expr', ans: '80', hint: 'Bさんの速さは、問題文の「分速80m」の80だよ。' };
+      cells['vP' + n] = { kind: 'expr', ans: vP[i], hint: who[i] + 'の速さは、問題文の「' + vP[i] + 'm」の' + vP[i] + 'だよ。' };
+      cells['t' + n] = { kind: 'expr', ans: T[i], hint: tHint(i) };
+      cells['dB' + n] = { kind: 'expr', ans: dB[i], hint: dHint('Bさん', 80, T[i]) };
+      cells['dP' + n] = { kind: 'expr', ans: dP[i], hint: dHint(who[i], vP[i], T[i]) };
+      cells['L' + n] = {
+        kind: 'expr', ans: L[i],
+        hint: isC
+          ? 'P・Q間の距離は、文字でおいた「x」だよ。'
+          : 'P・Q間の距離は、(Bさんの道のり)＋(' + who[i] + 'の道のり) で表そう。2人は向かい合って進むよ。'
+      };
+    });
+
+    const sc = cid === 'b' ? [2, 1] : [1, 2];
+    const keysOf = function (n) {
+      return isC ? ['vB' + n, 'vP' + n, 'L' + n, 't' + n] : ['vB' + n, 'vP' + n, 't' + n, 'dB' + n, 'dP' + n, 'L' + n];
+    };
+    const ord = keysOf(sc[0]).concat(keysOf(sc[1]));
+    const order = { table: ord, line: ord };
+
+    const rowsOf = function (n, name) {
+      return [
+        { label: name + ' 道のり(m)', keys: isC ? [null, null, 'L' + n] : ['dB' + n, 'dP' + n, 'L' + n] },
+        { label: name + ' 速さ(m/分)', keys: ['vB' + n, 'vP' + n, null] },
+        { label: name + ' 時間(分)', keys: [null, null, 't' + n] }
+      ];
+    };
+    const table = {
+      cols: ['Bさん', '相手', '和'],
+      rows: rowsOf(1, 'Aと出会う').concat(rowsOf(2, 'Cと出会う'))
+    };
+
+    const barOf = function (n, title, name) {
+      return {
+        title: title, inline: true, widthPct: 100, totalLabel: 'P・Q間の距離', total: 'L' + n,
+        parts: [
+          Object.assign({ label: 'Bさんの道のり', w: 50, bg: 'var(--main-soft)' }, isC ? {} : { key: 'dB' + n }),
+          Object.assign({ label: name + 'の道のり', w: 50, bg: 'var(--marker-soft)' }, isC ? {} : { key: 'dP' + n })
+        ],
+        under: [
+          { w: 50, items: [{ label: '速さ', key: 'vB' + n }] },
+          { w: 50, items: [{ label: '速さ', key: 'vP' + n }] }
+        ],
+        bottom: { label: '時間', key: 't' + n }
+      };
+    };
+    const bars = [barOf(1, 'Aと出会う', 'Aさん'), barOf(2, 'Cと出会う', 'Cさん')];
+
+    // 言葉の式
+    const WB1 = 'Aと出会うまでのBの道のり';
+    const WA = 'Aの道のり';
+    const WB2 = 'Cと出会うまでのBの道のり';
+    const WC = 'Cの道のり';
+    const WL = 'P・Q間の距離';
+    const swp = function (t) {
+      const i = t.indexOf('=');
+      return t.slice(i + 1).concat(['='], t.slice(0, i));
+    };
+    let wexprs = null;
+    let wexpr = null;
+    let wjudge = null;
+    let equations;
+    if (isC) {
+      const Lc = wordFrac([WL], ['BとCの速さの和']);
+      const La = wordFrac([WL], ['BとAの速さの和']);
+      const d = ['出会う時間の差'];
+      wexpr = {
+        pool: [WL, 'BとAの速さの和', 'BとCの速さの和', '出会う時間の差'],
+        accepts: [
+          Lc.concat(['−'], La, ['='], d),
+          d.concat(['='], Lc, ['−'], La),
+          Lc.concat(['='], La, ['+'], d),
+          La.concat(['+'], d, ['='], Lc),
+          La.concat(['='], Lc, ['−'], d),
+          Lc.concat(['−'], d, ['='], La)
+        ],
+        hint: '時間に注目しよう。Cさんと出会うのは、Aさんと出会った4分後だよ。時間は「道のり／速さの和」だったね。「Cと出会うまでの時間」「Aと出会うまでの時間」「出会う時間の差」の関係を、式にしよう。'
+      };
+      equations = [
+        'x÷(80+60)−x÷(80+100)=4', '4=x÷(80+60)−x÷(80+100)',
+        'x÷(80+60)=x÷(80+100)+4', 'x÷(80+100)+4=x÷(80+60)',
+        'x÷(80+100)=x÷(80+60)−4', 'x÷(80+60)−4=x÷(80+100)'
+      ];
+    } else {
+      const pool = [WB1, WA, WB2, WC, WL];
+      const acc = {
+        W1: [[WB1, '+', WA, '=', WL]],
+        W2: [[WB2, '+', WC, '=', WL]]
+      };
+      const od = {
+        W1: [[WA, '+', WB1, '=', WL]],
+        W2: [[WC, '+', WB2, '=', WL]]
+      };
+      const hs = {
+        W1: 'Aさんと出会うとき、2人は向かい合って進むから、道のりをあわせるとP・Q間の距離になるよ。「Bの道のり」「Aの道のり」「P・Q間の距離」の関係を、式にしよう。',
+        W2: 'Cさんと出会うときも、道のりをあわせるとP・Q間の距離になるよ。「Bの道のり」「Cの道のり」「P・Q間の距離」の関係を、式にしよう。'
+      };
+      wexprs = ['W1', 'W2'].map(function (r) {
+        return { role: r, pool: pool, hint: hs[r] };
+      });
+      const has = function (list, s) {
+        return list.some(function (t) {
+          return t.join(',') === s || swp(t).join(',') === s;
+        });
+      };
+      wjudge = function (f) {
+        const s = f.tokens.join(',');
+        if (has(acc[f.role], s)) {
+          return { ok: true, msg: '' };
+        }
+        if (has(od[f.role], s)) {
+          return { ok: false, msg: '間違っていないけど問題文の順番でつくろう。問題文を丁寧に読む練習だよ。' };
+        }
+        return { ok: false, msg: 'まちがっているところがあるよ。\n' + f.hint };
+      };
+      equations = [cid === 'a'
+        ? '80x+100x=80(x+4)+60(x+4)'
+        : '80(x−4)+100(x−4)=80x+60x'];
+    }
+
+    const eqOptions = {
+      a: equations.concat(['80x+100x=80(x−4)+60(x−4)', '80x−100x=80(x+4)+60(x+4)',
+        '80x+100x=80(x+4)−60(x+4)', '180x=140(x+4)', '80x+100x=80x+60x+4']),
+      b: equations.concat(['80(x+4)+100(x+4)=80x+60x', '80(x−4)−100(x−4)=80x+60x',
+        '80(x−4)+100(x−4)=80x−60x', '180(x−4)=140x', '80x+100x=80x+60x']),
+      c: equations.concat(['x÷(80+100)−x÷(80+60)=4', 'x÷(80+60)+x÷(80+100)=4', 'x÷(80+60)−x÷(80+100)=x'])
+    }[cid];
+    const eqHint = function (method) {
+      if (isC) {
+        return method === 'word'
+          ? '言葉の式の分数を、文字と数で書きかえよう。時間は「道のり／速さの和」、速さの和は80+100と80+60、時間の差は4だったね。'
+          : '時間に注目しよう。整理した2つの時間の差が、出会う時間の差4になるんだったね。';
+      }
+      return method === 'word'
+        ? '2本の言葉の式の「P・Q間の距離」が等しいことを使うよ。Aと出会うときは「' + L[0] + '」、Cと出会うときは「' + L[1] + '」だったね。'
+        : 'P・Q間の距離に注目しよう。整理した「' + L[0] + '」と「' + L[1] + '」は、どちらもP・Q間の距離を表しているから等しいんだったね。';
+    };
+
+    const hints = {
+      a: [
+        'かっこをはずして(分配法則)、xの項と数の項をそれぞれ計算してみよう。',
+        '80x+100x=80(x+4)+60(x+4) → 180x=140x+560 → 40x=560',
+        'x=14。xはAさんと出会うまでの時間(分)。P・Q間の距離は、(80+100)×14 で求めよう。'
+      ],
+      b: [
+        'かっこをはずして(分配法則)、xの項と数の項をそれぞれ計算してみよう。',
+        '80(x−4)+100(x−4)=80x+60x → 180x−720=140x → 40x=720',
+        'x=18。xはCさんと出会うまでの時間(分)。P・Q間の距離は、(80+60)×18 で求めよう。'
+      ],
+      c: [
+        '分数をなくすために、両辺に140と180の最小公倍数1260をかけてみよう。',
+        'x/140−x/180=4 の両辺に1260をかけると 9x−7x=5040。',
+        'x=2520。xはP・Q間の距離。これが求める答えだよ。'
+      ]
+    }[cid];
+
+    const plan = {
+      cells: cells,
+      cellsBy: { table: cells, line: cells },
+      table: table,
+      bars: bars,
+      order: order,
+      equations: equations,
+      eqAny: true,
+      eqOptions: eqOptions,
+      eqHint: eqHint,
+      hints: hints
+    };
+    if (wexpr) {
+      plan.wexpr = wexpr;
+    } else {
+      plan.wexprs = wexprs;
+      plan.wjudge = wjudge;
+    }
+    return plan;
   }
 };
 
@@ -3330,6 +5326,26 @@ function setMethod(m) {
   commit();
 }
 
+// ③立式を左ページの②整理の下に置いても、スクロールせずに収まるか
+function eqFitsLeft() {
+  const L = $('pageL');
+  const eq = document.querySelector('#pageR .step');
+  if (!L || !eq) {
+    return false;
+  }
+  let need = 20;
+  Array.prototype.forEach.call(L.children, function (c) {
+    need += c.offsetHeight + 8;
+  });
+  let h = eq.offsetHeight;
+  const res = eq.querySelector('.result');
+  if (res) {
+    h -= res.offsetHeight + 6;
+  }
+  need += h + 8;
+  return need <= L.clientHeight;
+}
+
 function advance() {
   if (!S) {
     return;
@@ -3338,6 +5354,7 @@ function advance() {
     S.stage = 'equation';
     ensureEquation();
   } else if (S.stage === 'equation') {
+    S.eqLeft = eqFitsLeft();
     S.stage = 'solve';
     ensureAnswers();
   } else if (S.stage === 'solve') {
@@ -3488,12 +5505,70 @@ function judgeWordExpr(f) {
   return false;
 }
 
+// 文字式の約束を守っていない式か(守っていないときは、種類を返す)
+//   order: 数は文字・かっこの前(x8 → 8x)  times: 文字・かっこの前後の「×」は省く
+//   one: 係数の1は書かない  alpha: 文字はアルファベット順  square: 同じ文字の積は累乗
+const CONVENTION_MSG = {
+  order: '文字式の約束を守って書こう。\n数は、文字やかっこの前に書くよ。(例: x8 ではなく 8x)',
+  times: '文字式の約束を守って書こう。\n文字やかっこの前後の「×」は省くよ。(例: 8×x ではなく 8x)',
+  one: '文字式の約束を守って書こう。\n係数の1は書かないよ。(例: 1x ではなく x)',
+  alpha: '文字式の約束を守って書こう。\n文字はアルファベット順に書くよ。(例: yx ではなく xy)',
+  square: '文字式の約束を守って書こう。\n同じ文字の積は累乗で書くよ。(例: xx ではなく x²)',
+  plus: '文字式の約束を守って書こう。\n式の先頭の「＋」は書かないよ。(例: +8 ではなく 8)'
+};
+
+function conventionError(tokens) {
+  const isDigit = function (t) {
+    return /^[0-9.]$/.test(t);
+  };
+  const isLetter = function (t) {
+    return t === 'x' || t === 'y';
+  };
+  const isMark = function (t) {
+    return t === 'F[' || t === 'F|' || t === 'F]';
+  };
+  if (tokens[0] === '+') {
+    return 'plus';
+  }
+  for (let i = 0; i < tokens.length; i++) {
+    const a = tokens[i];
+    const b = tokens[i + 1];
+    if (isMark(a)) {
+      continue;
+    }
+    if (a === '1' && (i === 0 || !isDigit(tokens[i - 1])) && b !== undefined && (isLetter(b) || b === '(')) {
+      return 'one';
+    }
+    if (b === undefined || isMark(b)) {
+      continue;
+    }
+    if ((isLetter(a) || a === '²' || a === ')') && isDigit(b)) {
+      return 'order';
+    }
+    if (isLetter(a) && isLetter(b)) {
+      if (a === b) {
+        return 'square';
+      }
+      if (a > b) {
+        return 'alpha';
+      }
+    }
+    if ((a === '×' && (isLetter(b) || b === '(')) || (b === '×' && (isLetter(a) || a === ')' || a === '²'))) {
+      return 'times';
+    }
+  }
+  return null;
+}
+
 function judgeField(f) {
   if (f.kind === 'word') {
     return judgeWordChoice(f, f.word).ok;
   }
   if (f.wexpr) {
     return judgeWordExpr(f);
+  }
+  if (conventionError(f.tokens)) {
+    return false;
   }
   const infix = tokensToInfix(f.tokens);
   if (f.eq) {
@@ -3594,6 +5669,10 @@ function wrongDetail(f) {
   if (f.wexpr) {
     return f.wmsg || ('まちがっているところがあるよ。\n' + f.hint);
   }
+  const ce = conventionError(f.tokens);
+  if (ce) {
+    return CONVENTION_MSG[ce];
+  }
   const plan = getPlan();
   const infix = tokensToInfix(f.tokens);
   if (f.eq) {
@@ -3654,8 +5733,12 @@ function checkStage() {
 function wrongNote(v, i) {
   const p = PROBLEMS[S.pid];
   // 追いつき算: xの値(道のり)をそのまま答えたとき
-  if (p.xAnswers && p.xAnswers[S.choice] !== undefined && Math.abs(v - p.xAnswers[S.choice]) < 1e-9) {
+  const xa = p.xAnswers ? [].concat(p.xAnswers[S.choice] === undefined ? [] : p.xAnswers[S.choice]) : [];
+  if (xa.some(function (a) { return Math.abs(v - a) < 1e-9; })) {
     S.xMiss = (S.xMiss || 0) + 1;
+    if (p.xMsg) {
+      return p.xMsg(S.choice);
+    }
     return S.xMiss === 1
       ? '「解」と「答え」の組み合わせを確認しよう。\n求めたxは「道のり」だよ。'
       : 'xの道のりを、姉(妹)の速さでわって、歩いた時間を求めよう。';
@@ -3794,7 +5877,7 @@ function tableHTML(plan) {
         return '<button class="pick" data-tfirst="' + c.v + '">' + c.label + '</button>';
       }).join('') + '</div></div>';
   }
-  let h = '<table class="orgtable"><tr><th></th>' + plan.table.cols.map(function (c) {
+  let h = '<table class="orgtable' + (plan.table.rows.length >= 6 ? ' dense' : '') + '"><tr><th></th>' + plan.table.cols.map(function (c) {
     return '<th>' + c + '</th>';
   }).join('') + '</tr>';
   plan.table.rows.forEach(function (r) {
@@ -3811,7 +5894,7 @@ function barsHTML(plan) {
       (b.inline ? '' : '<div class="bar-title">' + b.title + '</div>') +
       '<div class="bar-total' + (b.inline ? ' left' : '') + '">' +
       (b.inline ? '<span class="bar-title-in">' + b.title + '</span>' : '') +
-      (b.extra && b.extra.left ? '<span class="bar-extra-l">' + b.extra.label + cellHTML('line:' + b.extra.key) + '</span>' : '') +
+      (b.extra && b.extra.left && !b.bottom ? '<span class="bar-extra-l">' + b.extra.label + cellHTML('line:' + b.extra.key) + '</span>' : '') +
       (b.totalLabel || '全部で') + cellHTML('line:' + b.total) +
       (b.extra && !b.extra.left ? '<span class="bar-extra">' + b.extra.label + cellHTML('line:' + b.extra.key) + '</span>' : '') +
       '</div>' +
@@ -3820,7 +5903,12 @@ function barsHTML(plan) {
         return '<div class="seg"' + (p.w ? ' style="flex:none;width:' + p.w + '%' + (p.bg ? ';background:' + p.bg : '') + '"' : '') + '>' +
           p.label + (p.key ? cellHTML('line:' + p.key) : '') + '</div>';
       }).join('') + '</div>' +
-      (b.bottom ? '<div class="bar-total"' + (b.bottom.offset ? ' style="margin-left:' + b.bottom.offset + '%"' : '') + '>' + b.bottom.label + cellHTML('line:' + b.bottom.key) + '</div>' : '') +
+      (b.under ? '<div class="bar-under">' + b.under.map(function (u) {
+        return '<div style="width:' + u.w + '%">' + u.items.map(function (it) {
+          return '<div>' + it.label + cellHTML('line:' + it.key) + '</div>';
+        }).join('') + '</div>';
+      }).join('') + '</div>' : '') +
+      (b.bottom ? '<div class="bar-total"' + (b.bottom.offset ? ' style="margin-left:' + b.bottom.offset + '%"' : '') + '>' + (b.extra && b.extra.left ? '<span class="bar-extra-l">' + b.extra.label + cellHTML('line:' + b.extra.key) + '</span>' : '') + b.bottom.label + cellHTML('line:' + b.bottom.key) + '</div>' : '') +
       '</div>';
   }).join('');
 }
@@ -3930,7 +6018,12 @@ function leftHTML(p) {
       h += (finished ? '' : '<div class="wprompt">下の選択肢から言葉を選ぼう</div>') + wordsHTML(plan);
     }
   }
-  return h + resultSlot('organize') + '</div>';
+  h += resultSlot('organize') + '</div>';
+  // ③立式を左ページに移したときは、②整理の下に表示する
+  if (S.eqLeft && S.method && S.method !== 'other' && stageIdx() >= 4) {
+    h += eqStepHTML();
+  }
+  return h;
 }
 
 // 「{」は式2本の高さにぴったり合わせて伸び縮みさせる
@@ -3939,10 +6032,11 @@ const BRACE_SVG = '<div class="bracebox"><svg class="brace" viewBox="0 0 20 100"
   'fill="none" stroke="#1b2a3d" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>';
 
 // 右ページ: ③立式 → ④答え
-function rightHTML(p) {
+// ③立式のブロック(左ページの下、または右ページの上に置く)
+function eqStepHTML() {
   const idx = stageIdx();
   let h = '';
-  if (S.choice && S.method && S.method !== 'other' && idx >= 3) {
+  {
     const multi = S.orders.equation.length > 1;
     h += '<div class="step' + (S.stage === 'equation' ? ' now' : '') + '"><h3>③ 立式' + (multi ? '(2本)' : '') + '</h3>';
     // 正解したあと(④に進んだあと)は、入力枠を消して式だけを表示する
@@ -3957,6 +6051,16 @@ function rightHTML(p) {
     h += resultSlot('equation');
     h += '</div>';
   }
+  return h;
+}
+
+// 右ページ: ③立式(左に移していないとき) → ④答え
+function rightHTML(p) {
+  const idx = stageIdx();
+  let h = '';
+  if (S.choice && S.method && S.method !== 'other' && idx >= 3 && !S.eqLeft) {
+    h += eqStepHTML();
+  }
   if (S.choice && idx >= 4) {
     const plan = getPlan();
     h += '<div class="step' + (S.stage === 'solve' ? ' now' : '') + '"><h3>④ 方程式を解いて、答えを入力しよう。<br>' +
@@ -3967,7 +6071,7 @@ function rightHTML(p) {
         ? '<span class="plainv">' + renderTokens(S.fields[id].tokens, -1, false, true) + '</span>'
         : fieldHTML(id);
       return (ask.bare ? ask.label : ask.label + 'は') + val + ask.unit;
-    }).join('<span class="gap"></span>') + '</div>';
+    }).join(p.askRows ? '<span class="brk"></span>' : '<span class="gap"></span>') + '</div>';
     h += resultSlot('solve');
     // クリア後は、ヒントの文は閉じて場所をあける(見た数はリザルトに出す)
     h += (S.stage === 'clear' ? [] : plan.hints.slice(0, S.hints)).map(function (t, i) {
