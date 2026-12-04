@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平面図形 基礎知識</title>
+<style>
+:root {
+  --board: #0f3d2e;
+  --board-dark: #0a2b20;
+  --chalk: #f4f7f2;
+  --dim: #9fbfae;
+  --yellow: #ffe066;
+  --red: #ff7a7a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  display: flex;
+  margin: 0;
+  overflow: hidden;
+  background: var(--board-dark);
+}
+
+body {
+  width: 960px;
+  height: 640px;
+  position: fixed;
+  left: 50%;
+  top: 12px;
+  margin: 0;
+  transform-origin: top center;
+  overflow: hidden;
+  background: var(--board);
+  color: var(--chalk);
+  font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 18px;
+  font-size: 14px;
+  color: var(--dim);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+main {
+  flex: 1;
+  overflow: hidden;
+  width: 100%;
+  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: 1fr 440px;
+  grid-template-rows: auto auto 1fr;
+  column-gap: 24px;
+}
+
+h1 {
+  grid-area: 1 / 1;
+  font-size: 22px;
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
+.q {
+  grid-area: 2 / 1;
+  font-size: 20px;
+  line-height: 1.7;
+  margin: 0 0 12px;
+}
+
+.q,
+.ans {
+  word-break: auto-phrase;
+}
+
+.q b,
+.ans b {
+  color: var(--yellow);
+}
+
+.cover {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding-top: 60px;
+}
+
+.cover .big {
+  font-size: 56px;
+  line-height: 1.4;
+  margin: 0 0 20px;
+}
+
+.cover .goal {
+  font-size: 26px;
+  line-height: 1.8;
+}
+
+svg {
+  grid-area: 1 / 2 / 4 / 3;
+  align-self: center;
+  display: block;
+  width: 100%;
+}
+
+.ln {
+  stroke: var(--chalk);
+  stroke-width: 2.5;
+  fill: none;
+}
+
+.ln.y {
+  stroke: var(--yellow);
+}
+
+.ln.r {
+  stroke: var(--red);
+  stroke-width: 3.5;
+}
+
+.ln.d {
+  stroke-dasharray: 5 4;
+}
+
+.pt {
+  fill: var(--chalk);
+}
+
+.tx {
+  fill: var(--chalk);
+  font-size: 16px;
+}
+
+.ty {
+  fill: var(--yellow);
+}
+
+.tr {
+  fill: var(--red);
+}
+
+.hi {
+  fill: var(--yellow);
+  fill-opacity: 0.6;
+  stroke: var(--yellow);
+  stroke-width: 2;
+}
+
+.ans {
+  grid-area: 3 / 1;
+  align-self: start;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 2px dashed rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  font-size: 19px;
+  line-height: 1.7;
+}
+
+.ans div + div {
+  margin-top: 4px;
+}
+
+footer {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  padding: 12px 18px;
+  background: var(--board-dark);
+}
+
+button {
+  font: inherit;
+  font-size: 18px;
+  padding: 10px 22px;
+  border: 2px solid var(--chalk);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--chalk);
+  cursor: pointer;
+}
+
+button.main {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #222;
+  font-weight: 700;
+}
+
+button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+</style>
+</head>
+<body>
+<header>
+  <span id="headerTitle"></span>
+  <span id="counter"></span>
+</header>
+<main id="stage"></main>
+<footer>
+  <button id="prev">前へ</button>
+  <button id="resume" class="main" hidden>途中から再開</button>
+  <button id="reveal" class="main">答えを見る</button>
+  <button id="next">次へ</button>
+</footer>
+
+<script>
+// ---------- 設定 ----------
+const SAVE_KEY = 'heimen-kiso-slide-progress';
+const HEADER_TITLE = '５章　平面図形　５－１－１　直線と角';
+
+// 画面サイズ(CSSのbodyのwidth・height・topと同じ値にそろえる)
+const APP_WIDTH = 960;
+const APP_HEIGHT = 640;
+const APP_TOP = 12;
+
+// ---------- 部品 ----------
+function L(x1, y1, x2, y2, cls) {
+  return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" class="ln ' + (cls || '') + '"/>';
+}
+
+function T(x, y, s, cls) {
+  return '<text x="' + x + '" y="' + y + '" class="tx ' + (cls || '') + '">' + s + '</text>';
+}
+
+function TB(x, y, s, cls) {
+  return '<text x="' + x + '" y="' + y + '" class="tx ' + (cls || '') + '" style="paint-order: stroke; stroke: #0f3d2e; stroke-width: 5px">' + s + '</text>';
+}
+
+function D(x, y, cls) {
+  return '<circle cx="' + x + '" cy="' + y + '" r="4" class="pt ' + (cls || '') + '"/>';
+}
+
+function P(points, cls) {
+  return '<polygon points="' + points + '" class="ln ' + (cls || '') + '"/>';
+}
+
+function SQ(x, y, dx, dy, cls) {
+  return '<path d="M' + (x + dx * 12) + ',' + y + ' l0,' + (dy * 12) + ' l' + (-dx * 12) + ',0" class="ln ' + (cls === undefined ? 'y' : cls) + '"/>';
+}
+
+function AR(x, y) {
+  return '<path d="M' + (x - 5) + ',' + (y - 6) + ' L' + (x + 4) + ',' + y + ' L' + (x - 5) + ',' + (y + 6) + '" class="ln y"/>';
+}
+
+function S(n, inner, e) {
+  return '<g data-s="' + n + '"' + (e !== undefined ? ' data-e="' + e + '"' : '') + '>' + inner + '</g>';
+}
+
+function SVG(inner, vb) {
+  return '<svg viewBox="' + (vb || '0 0 400 240') + '" role="img">' + inner + '</svg>';
+}
+
+function WAVE(cls) {
+  return '<path d="M60,120 C100,185 190,185 250,120 C275,75 325,75 340,120" class="ln ' + (cls || '') + '"/>';
+}
+
+function BENT(cls) {
+  return '<polyline points="60,120 310,40 340,120" class="ln ' + (cls || '') + '"/>';
+}
+
+// ---------- 図・ページ ----------
+const FIGS = {
+  lineKindsQ: function () {
+    return SVG(
+      L(130, 150, 270, 150) + L(60, 190, 110, 100) + L(220, 20, 270, 80) +
+      D(130, 150) + D(270, 150) + D(110, 100) + D(60, 190) + D(220, 20) + D(270, 80) +
+      T(124, 172, 'A') + T(268, 172, 'B') + T(116, 94, 'C') + T(44, 208, 'D') +
+      T(228, 14, 'E') + T(252, 102, 'F') +
+      S(1, L(10, 150, 130, 150, 'y')) +
+      S(2, L(270, 150, 390, 150, 'y') + L(270, 80, 357, 185, 'y'))
+    );
+  },
+
+  lineKinds: function () {
+    return SVG(
+      L(130, 150, 270, 150) + L(60, 190, 110, 100) + L(220, 20, 270, 80) +
+      D(130, 150) + D(270, 150) + D(110, 100) + D(60, 190) + D(220, 20) + D(270, 80) +
+      T(124, 172, 'A') + T(268, 172, 'B') + T(116, 94, 'C') + T(44, 208, 'D') +
+      T(228, 14, 'E') + T(252, 102, 'F') +
+      L(10, 150, 130, 150, 'y') + L(270, 150, 390, 150, 'y') + L(270, 80, 357, 185, 'y') +
+      S(1, T(160, 138, '直線AB', 'ty')) +
+      S(2, T(14, 122, '線分CD', 'ty')) +
+      S(3, T(296, 50, '半直線EF', 'ty'))
+    );
+  },
+
+  segmentLengths: function () {
+    return SVG(
+      L(40, 190, 90, 100) + L(255, 30, 305, 120) + L(130, 190, 292, 190) +
+      D(40, 190) + D(90, 100) + D(255, 30) + D(305, 120) + D(130, 190) + D(292, 190) +
+      T(24, 208, 'D') + T(96, 96, 'C') + T(239, 26, 'E') + T(310, 130, 'F') +
+      T(122, 210, 'A') + T(290, 210, 'B') +
+      T(70, 166, '線分CD') + T(300, 70, '線分EF') + T(176, 182, '線分AB') +
+      T(196, 214, '3cm', 'ty') + T(26, 146, '2cm', 'ty') + T(238, 84, '2cm', 'ty') +
+      S(2, L(60, 142, 70, 148, 'y') + L(275, 78, 285, 72, 'y'))
+    );
+  },
+
+  lineThroughPoints: function () {
+    return SVG(
+      S(1,
+        L(20, 120, 380, 120, 'd') +
+        [0, 40, 75, 115, 150].map(function (a) {
+          return '<line x1="20" y1="120" x2="380" y2="120" class="ln" transform="rotate(' + a + ' 200 120)"/>';
+        }).join('')
+      ) +
+      S(2,
+        '<line x1="20" y1="120" x2="380" y2="120" class="ln y" style="stroke-width: 3.5" transform="rotate(-16.7 200 120)"/>'
+      ) +
+      D(300, 91, 'tr') + TB(306, 82, 'Q', 'tr') +
+      D(200, 120, 'tr') + TB(184, 140, 'P', 'tr')
+    );
+  },
+
+  houseOnLines: function () {
+    const house = function (x, y, k) {
+      return '<rect x="' + (x - 34) + '" y="' + (y - 26) + '" width="68" height="52" rx="8" fill="#e9efe0" opacity=".92"/>' +
+        '<text x="' + (x - 11) + '" y="' + (y + 9) + '" font-size="26" fill="#0f3d2e">' + k + '</text>';
+    };
+    return SVG(
+      '<rect width="512" height="410" fill="#6f9a4a"/>' +
+      '<path d="' +
+      'M0,252 H335 ' +        // 横の道:点Bから左だけ残す(右側は削除)
+      'M105,0 V410 ' +        // 縦の道(そのまま)
+      'M478,0 V410 ' +        // 縦の道(そのまま)
+      'M0,387 H512 ' +        // 追加:ウ・エのすぐ下を通る横の道
+      'M0,100 H512 ' +        // 追加:点Aを通る真横の道(⭐)
+      'M335,255 L540,145 ' +  // 追加:半直線BCの道(Bから出てCを通り右上へ)
+      'M335,100 V410' +       // 追加:点Bから縦の道(上は⭐の道まで、下は下端まで)
+      '" stroke="#f0e9a6" stroke-width="26" fill="none"/>' +
+      house(55, 165, 'ア') + house(215, 175, 'イ') + house(155, 340, 'ウ') +
+      house(425, 340, 'エ') + house(430, 140, 'オ') +
+      D(105, 100, 'tr') + D(335, 255, 'tr') + D(475, 180, 'tr') +
+      '<g font-size="26" fill="#111"><text x="116" y="110">A</text><text x="327" y="288">B</text><text x="467" y="210">C</text></g>' +
+      S(1, L(105, 100, 335, 255, 'r') + '<circle cx="215" cy="175" r="42" fill="none" stroke="#ffe066" stroke-width="4"/>') +
+      S(2, L(100, 381, 512, 160, 'r') + '<circle cx="155" cy="340" r="42" fill="none" stroke="#ffe066" stroke-width="4"/>'),
+      '0 0 512 410'
+    );
+  },
+
+  distanceQ: function () {
+    return SVG(
+      S(1, WAVE('y d') + BENT('y d')) +
+      S(1, L(60, 120, 340, 120, 'y d'), 1) +
+      S(2, L(60, 120, 340, 120, 'y')) +
+      D(60, 120) + D(340, 120) + T(46, 142, 'A') + T(336, 142, 'B')
+    );
+  },
+
+  distance: function () {
+    return SVG(
+      WAVE('d') + BENT('d') +
+      L(60, 120, 340, 120, 'y') +
+      D(60, 120) + D(340, 120) + T(46, 142, 'A') + T(336, 142, 'B') +
+      T(172, 106, '線分AB', 'ty')
+    );
+  },
+
+  angleNotation: function () {
+    return SVG(
+      S(1, '<path d="M70,190 L120,190 A50,50 0 0 0 112.3,163.3 Z" fill="#ff7a7a"/>') +
+      L(70, 190, 350, 190) + L(70, 190, 300, 45) + D(70, 190) +
+      S(2, T(308, 42, 'A') + T(50, 208, 'B') + T(354, 208, 'C')) +
+      S(4, '<text x="128" y="180" class="tx" font-style="italic">b</text>')
+    );
+  },
+
+  figureKinds: function () {
+    const move = {
+      tri: [130, 82],
+      quad: [-130, 0],
+      penta: [-260, 164],
+      circle: [130, -82],
+      semi: [0, 82],
+      ellipse: [0, 0],
+      heart: [0, -82],
+      star: [130, -164],
+      arrow: [0, 0]
+    };
+    const make = function (cls) {
+      const t = function (key) {
+        return ' transform="translate(' + move[key].join(' ') + ')" class="' + cls + '"/>';
+      };
+      return {
+        tri: '<polygon points="70,8 38,68 102,68"' + t('tri'),
+        quad: '<polygon points="170,12 236,8 232,64 166,68"' + t('quad'),
+        penta: '<polygon points="330,6 360,28 349,64 311,64 300,28"' + t('penta'),
+        circle: '<circle cx="70" cy="120" r="32"' + t('circle'),
+        semi: '<path d="M168,136 A32,32 0 0 1 232,136 Z"' + t('semi'),
+        ellipse: '<ellipse cx="330" cy="120" rx="36" ry="22"' + t('ellipse'),
+        heart: '<path d="M70,232 C30,205 34,172 54,172 C63,172 70,178 70,186 C70,178 77,172 86,172 C106,172 110,205 70,232 Z"' + t('heart'),
+        star: '<polygon points="200,168 208,191 232,191 213,206 220,230 200,216 180,230 187,206 168,191 192,191"' + t('star'),
+        arrow: '<polygon points="296,192 326,192 326,178 364,202 326,226 326,212 296,212"' + t('arrow')
+      };
+    };
+    const base = make('ln');
+    const hi = make('hi');
+    const all = ['tri', 'quad', 'penta', 'circle', 'semi', 'ellipse', 'heart', 'star', 'arrow'];
+    const poly = ['tri', 'quad', 'penta', 'star', 'arrow'];
+    const join = function (set, keys) {
+      return keys.map(function (k) {
+        return set[k];
+      }).join('');
+    };
+    return SVG(
+      join(base, all) +
+      S(1, join(hi, all), 1) +
+      S(2, join(hi, poly), 2) +
+      S(3, hi.tri, 3)
+    );
+  },
+
+  triangleABC: function () {
+    return SVG(P('200,30 60,190 340,190') + T(194, 22, 'A') + T(40, 208, 'B') + T(344, 208, 'C'));
+  },
+
+  triangleList: function () {
+    return SVG(
+      S(1, '<polygon points="200,30 60,190 230,190" class="hi"/>', 1) +
+      S(2, '<polygon points="200,30 230,190 340,190" class="hi"/>', 2) +
+      S(3, '<polygon points="200,30 60,190 340,190" class="hi"/>', 3) +
+      P('200,30 60,190 340,190') + L(200, 30, 230, 190) +
+      T(194, 22, 'A') + T(40, 208, 'B') + T(344, 208, 'C') + T(226, 210, 'D')
+    );
+  },
+
+  angleNames: function () {
+    const ang = function (n, d, cls, label, lx, ly) {
+      return S(0, '<path d="' + d + '" class="ln"/>' + T(lx, ly, label), n - 1) +
+        S(n, '<path d="' + d + ' Z" class="hi"/>' + T(lx, ly, label, 'ty'));
+    };
+    return SVG(
+      L(200, 30, 60, 190) + L(60, 190, 340, 190) + L(200, 30, 230, 190) +
+      T(194, 22, 'A') + T(40, 208, 'B') + T(344, 208, 'C') + T(226, 210, 'D') +
+      ang(1, 'M200,30 L180.3,52.6 A30,30 0 0 0 205.5,59.5', '', 'ア', 178, 86) +
+      ang(2, 'M60,190 L83.7,162.9 A36,36 0 0 1 96,190', '', 'イ', 105, 172) +
+      ang(3, 'M230,190 L224.5,160.5 A30,30 0 0 1 260,190', '', 'ウ', 256, 156)
+    );
+  },
+
+  perpendicular: function () {
+    return SVG(
+      L(40, 130, 360, 130) + D(40, 130) + D(360, 130) + T(26, 154, 'A') + T(356, 154, 'B') +
+      S(1, L(200, 30, 200, 220) + SQ(200, 130, 1, -1) + T(224, 122, '直角', 'ty') + T(208, 28, 'C') + T(208, 220, 'D'))
+    );
+  },
+
+  trapezoidPerpendicular: function () {
+    return SVG(
+      P('70,200 310,200 310,40 190,40') +
+      D(70, 200) + D(310, 200) + D(310, 40) + D(190, 40) +
+      SQ(310, 200, -1, -1, '') + SQ(310, 40, -1, 1, '') +
+      S(1, SQ(310, 40, -1, 1)) +
+      S(2, SQ(310, 200, -1, -1)) +
+      T(54, 216, 'B') + T(316, 216, 'C') + T(316, 34, 'D') + T(178, 32, 'A')
+    );
+  },
+
+  pointLine: function () {
+    return SVG(
+      L(40, 200, 360, 200) + D(240, 40) + T(250, 44, 'C') + T(26, 190, 'A') + T(356, 190, 'B') +
+      S(1, L(240, 40, 240, 200, 'd') + L(240, 40, 130, 200, 'd') + L(240, 40, 330, 200, 'd')) +
+      S(2, L(240, 40, 240, 200, 'y') + SQ(240, 200, -1, -1) + T(236, 222, 'H') + T(254, 222, '垂線CH', 'ty'))
+    );
+  },
+
+  pointLineQ: function () {
+    return SVG(
+      L(40, 200, 360, 200) + D(240, 40) + T(250, 44, 'C') + T(26, 190, 'A') + T(356, 190, 'B') +
+      S(1, L(240, 40, 240, 200, 'y d') + L(240, 40, 130, 200, 'y d') + L(240, 40, 330, 200, 'y d')) +
+      S(2, L(240, 40, 240, 200, 'y') + SQ(240, 200, -1, -1) + T(236, 222, 'H') + T(254, 222, '垂線CH', 'ty'))
+    );
+  },
+
+  pointLineTriangle: function () {
+    return SVG(
+      P('80,200 319,200 175,92') +
+      L(175, 92, 175, 200, 'd') + D(175, 92) + D(80, 200) + D(319, 200) + D(175, 200) +
+      T(184, 88, 'A') + T(64, 216, 'B') + T(324, 216, 'C') + T(171, 224, 'H') +
+      T(80, 140, '4cm', 'ty') + T(256, 140, '5cm', 'ty') + T(182, 156, '3cm', 'ty') +
+      SQ(175, 200, 1, -1) +
+      S(1, L(175, 92, 175, 200, 'y'))
+    );
+  },
+
+  parallel: function () {
+    return SVG(
+      L(40, 80, 360, 80) + T(26, 72, 'A') + T(362, 72, 'B') +
+      S(1, L(40, 170, 360, 170) + T(26, 192, 'C') + T(362, 192, 'D') + T(130, 130, '2直線が交わらない', 'ty') + AR(200, 80) + AR(200, 170))
+    );
+  },
+
+  parallelDistance: function () {
+    const p = function (x) {
+      return D(x, 60) + T(x - 4, 48, 'P') + L(x, 60, x, 180, 'y d') + SQ(x, 180, 1, -1) + '<text x="' + (x - 8) + '" y="126" class="tx ty" style="paint-order: stroke; stroke: #0f3d2e; stroke-width: 5px">＝</text>';
+    };
+    return SVG(
+      L(40, 60, 360, 60) + L(40, 180, 360, 180) + T(20, 52, 'A') + T(364, 52, 'B') + T(20, 200, 'C') + T(364, 200, 'D') +
+      AR(150, 60) + AR(150, 180) +
+      p(100) + p(200) + p(300)
+    );
+  },
+
+  parallelDistanceDraw: function () {
+    return SVG(
+      L(30, 120, 370, 120) + T(14, 112, 'A') + T(372, 112, 'B') +
+      S(1, AR(120, 120) + AR(120, 70) + L(30, 70, 370, 70, 'y') + L(210, 70, 210, 120, 'd') + T(216, 100, '1cm', 'ty') + T(14, 62, 'C') + T(372, 62, 'D')) +
+      S(2, AR(120, 170) + L(30, 170, 370, 170, 'y') + L(210, 120, 210, 170, 'd') + T(216, 150, '1cm', 'ty') + T(14, 192, 'C') + T(372, 192, 'D'))
+    );
+  },
+
+  trapezoidParallel: function () {
+    return SVG(
+      P('70,200 310,200 310,40 190,40') +
+      D(70, 200) + D(310, 200) + D(310, 40) + D(190, 40) +
+      SQ(310, 200, -1, -1, '') + SQ(310, 40, -1, 1, '') +
+      T(54, 216, 'B') + T(316, 216, 'C') + T(316, 34, 'D') + T(178, 32, 'A') +
+      T(84, 124, '5cm', 'ty') + T(176, 222, '6cm', 'ty') + T(322, 124, '4cm', 'ty') + T(236, 30, '3cm', 'ty') +
+      S(1, AR(250, 40) + AR(190, 200))
+    );
+  }
+};
+
+// --- ページ ---
+const PAGES = [
+  { kind: 'cover', big: '５章<br>平面図形' },
+  { kind: 'cover', big: '５－１－１<br>直線と角', goal: '目標：線や角の用語の<br>意味と表し方を理解する' },
+  {
+    kind: 'q', title: '◆ まっすぐな線 ◆', fig: 'lineKindsQ',
+    q: '下の図でABとCDは交わるでしょうか。<br>また、ABとEFは交わるでしょうか。',
+    steps: [
+      'ABを<b>Aの方向にまっすぐ伸ばす</b>と、<br>ABとCDは交わります。',
+      'ABを<b>Bの方向にまっすぐ</b>、<br>EFを<b>Fの方向にまっすぐ伸ばす</b>と、<br>ABとEFは交わります。'
+    ]
+  },
+  {
+    kind: 'q', word: '解説', title: '◆ まっすぐな線 ◆', fig: 'lineKinds',
+    q: '',
+    steps: [
+      'ABのように、<b>限りなくまっすぐに伸びた線</b><br>のことを「<b>直線</b>」といいます。',
+      'CDのように、<b>両端がある直線の一部分</b><br>のことを「<b>線分</b>」といいます。',
+      'EFのように、<b>1点を端として一方にだけ伸びた線</b><br>のことを「<b>半直線</b>」といいます。'
+    ]
+  },
+  {
+    kind: 'q', word: '解説', title: '◆ まっすぐな線 ◆', fig: 'lineThroughPoints',
+    q: '',
+    steps: [
+      '1点を通る直線は何本もあります。',
+      '<b>2点を通る直線は1本</b>しかありません。'
+    ]
+  },
+  {
+    kind: 'q', title: '◆ 直線と線分 ◆', fig: 'houseOnLines',
+    q: 'かりんさんの家は線分AB上にあります。<br>リンファさんの家は直線BC上にあります。<br>それぞれ、ア〜オのどれでしょう。',
+    steps: ['かりんさんの家：<b>イ</b>（線分AB上）', 'リンファさんの家：<b>ウ</b>（直線BCをのばした上）']
+  },
+  {
+    kind: 'q', title: '◆ ２点間の距離 ◆', fig: 'distanceQ',
+    q: '点Aから点Bまで線をひいてください。<br>そのうち最短となるのは何本ありますか？',
+    steps: [
+      '点Aから点Bへは何本も線をひくことができます。',
+      'そのうち、<b>最短となるのは1本</b>のみです。'
+    ]
+  },
+  {
+    kind: 'q', word: '解説', title: '◆ ２点間の距離 ◆', fig: 'distance', figAll: true,
+    q: '',
+    steps: [
+      '点Aから点Bにひいた線のうち、最も短いものは<br><b>線分AB</b>です。',
+      'このとき、線分ABの長さを「<b>2点間の距離</b>」<br>といいます。'
+    ]
+  },
+  {
+    kind: 'q', title: '◆ ２点間の距離 ◆', fig: 'segmentLengths',
+    q: '⑴ 2点A、B間の距離は？<br>⑵ 線分CDとEFの長さの関係は？<br>⑶ 線分ABとEFの長さの関係は？',
+    steps: [
+      '⑴ 2点A、B間の距離=<b>3cm</b>（線分ABの長さ）',
+      '⑵ <b>CD=EF</b>（同じ長さ）',
+      '⑶ <b>AB>EF</b>（ABのほうが長い）'
+    ]
+  },
+  {
+    kind: 'q', word: '解説', title: '◆ 直線が交わってできる角 ◆', fig: 'angleNotation',
+    q: '',
+    steps: [
+      '1つの点から伸びる2つの半直線によって、<br>角ができます。',
+      '右の図のような角を<b>角ABC</b>といいます。',
+      '記号「∠」を使って、「<b>∠ABC</b>」と表します。',
+      '∠ABCのことを、単に<b>∠B</b>や<b>∠b</b>と表すことも<br>あります。'
+    ]
+  },
+  {
+    kind: 'q', title: '◆ 直線が交わってできる角 ◆', fig: 'angleNames',
+    q: '右の図について、次の問いに答えなさい。<br>⑴ アの角を、記号を使って表しなさい。<br>⑵ イの角を、記号を使って表しなさい。<br>⑶ ウの角を、記号を使って表しなさい。',
+    steps: [
+      '⑴ ア：<b>∠BAD</b>（∠DAB、∠A）',
+      '⑵ イ：<b>∠ABC</b>（∠CBA、∠ABD、∠DBA、∠B）',
+      '⑶ ウ：<b>∠ADC</b>（∠CDA）<br>※∠Dは×。点Dの周りには∠ADBもあるため。'
+    ]
+  },
+  {
+    kind: 'q', word: '解説', title: '◆ いくつかの線分で囲まれた図形 ◆', fig: 'figureKinds',
+    q: '',
+    steps: [
+      '三角形や四角形、円、その他いろいろな形を<br>「<b>図形</b>」といいます。',
+      '図形のうち、いくつかの線分で囲まれたものを<br>「<b>多角形</b>」といいます。',
+      '多角形のうち、最も簡単なもの「<b>三角形</b>」です。'
+    ]
+  },
+  {
+    kind: 'q', word: '解説', title: '◆ 三角形 ◆', fig: 'triangleABC', figAll: true,
+    q: '',
+    steps: [
+      '3点A、B、Cを頂点とする三角形を<b>三角形ABC</b><br>といいます。',
+      '記号「△」を使って「<b>△ABC</b>」と表します。'
+    ]
+  },
+  {
+    kind: 'q', title: '◆ 三角形 ◆', fig: 'triangleList',
+    q: '図の中にあるすべての三角形を、<br>記号△を使って表しなさい。',
+    steps: [
+      '<b>△ABD</b><br>（△ADB、△BAD、△BDA、△DAB、△DBA）',
+      '<b>△ADC</b><br>（△ACD、△DAC、△DCA、△CAD、△CDA）',
+      '<b>△ABC</b><br>（△ACB、△BAC、△BCA、△CAB、△CBA）'
+    ]
+  },
+  {
+    kind: 'q', title: '◆ 垂直な２直線 ◆', fig: 'perpendicular',
+    q: '直線ABに垂直な直線CDをひいてください。',
+    steps: ['直線ABと<b>直角に交わる</b>ように直線をひきます。']
+  },
+  {
+    kind: 'q', word: '解説', title: '◆ 垂直な２直線 ◆', fig: 'perpendicular', figAll: true,
+    q: '',
+    steps: [
+      '2直線AB、CDが交わってできる角が直角である<br>とき、ABとCDは「<b>垂直</b>」であるといいます。',
+      '記号「⊥」を使って「<b>AB⊥CD</b>」と表します。',
+      'また、一方を他方の「<b>垂線</b>」といいます。'
+    ]
+  },
+  {
+    kind: 'q', title: '◆ 垂直な２直線 ◆', fig: 'trapezoidPerpendicular',
+    q: '次の台形ABCDについて、<br>垂直な線分を、記号を使って表しなさい。',
+    steps: [
+      '<b>AD⊥DC</b>',
+      '<b>BC⊥DC</b>'
+    ]
+  },
+  {
+    kind: 'q', title: '◆ 点と直線 ◆', fig: 'pointLineQ',
+    q: '点Cから直線ABまで線をひいてください。<br>そのうち最短となるのは何本ありますか？',
+    steps: [
+      '点Cから直線ABへは何本も線をひくことが<br>できます。',
+      'そのうち、<b>最短となるのは1本</b>のみです。'
+    ]
+  },
+  {
+    kind: 'q', word: '解説', title: '◆ 点と直線 ◆', fig: 'pointLine', figAll: true,
+    q: '',
+    steps: [
+      '点Cから直線ABにひいた線のうち、最も短い<br>ものは<b>垂線CH</b>です。',
+      'このとき、垂線CHの長さを「<b>点と直線の距離</b>」<br>といいます。'
+    ]
+  },
+  {
+    kind: 'q', title: '◆ 点と直線 ◆', fig: 'pointLineTriangle',
+    q: '次の三角形で、<br>点Aと直線BCの距離を答えなさい。',
+    steps: ['点Aと直線BCの距離=<b>3cm</b>（垂線AHの長さ）']
+  },
+  {
+    kind: 'q', title: '◆ 平行な２直線 ◆', fig: 'parallel',
+    q: '直線ABに平行な直線CDをひいてください。',
+    steps: ['ABと<b>交わらない</b>ように直線をひきます。']
+  },
+  {
+    kind: 'q', word: '解説', title: '◆ 平行な２直線 ◆', fig: 'parallel', figAll: true,
+    q: '',
+    steps: [
+      '2直線AB、CDが交わらないとき、ABとCDは<br>「<b>平行</b>」であるといいます。',
+      '記号「//」を使って「<b>AB//CD</b>」と表します。'
+    ]
+  },
+  {
+    kind: 'q', word: '解説', title: '◆ 平行な２直線の距離 ◆', fig: 'parallelDistance', figAll: true,
+    q: '',
+    steps: [
+      '2直線AB、CDが平行であるとき、<br>AB上のどこに点Pをとっても、<br>点Pと直線CDとの距離は<b>一定</b>です。',
+      'このとき、この一定の距離を<br>「<b>平行な2直線間の距離</b>」といいます。'
+    ]
+  },
+  {
+    kind: 'q', title: '◆ 平行な２直線の距離 ◆', fig: 'parallelDistanceDraw',
+    q: '直線ABとの距離が1cmとなる<br>直線CDをかいてください。',
+    steps: ['ABから1cmはなれた平行な直線CDをかきます。', 'ABの<b>両側</b>に1本ずつかけます。']
+  },
+  {
+    kind: 'q', title: '◆ 平行な２直線の距離 ◆', fig: 'trapezoidParallel',
+    q: '次の台形ABCDについて、<br>次の問いに答えなさい。<br>⑴ 平行な線分を、記号を使って表しなさい。<br>⑵ ⑴で答えた2つの線分の<br>間の距離を答えなさい。',
+    steps: [
+      '⑴ <b>AD//BC</b>',
+      '⑵ <b>4cm</b>（線分DCの長さ）'
+    ]
+  }
+];
+
+// ---------- エンジン ----------
+let pageIndex = 0;
+let step = 0;
+
+const stage = document.getElementById('stage');
+const counter = document.getElementById('counter');
+const prevBtn = document.getElementById('prev');
+const nextBtn = document.getElementById('next');
+const revealBtn = document.getElementById('reveal');
+const resumeBtn = document.getElementById('resume');
+
+// ---------- 途中から再開(保存) ----------
+
+function loadProgress() {
+  try {
+    const v = Number(localStorage.getItem(SAVE_KEY));
+    if (Number.isInteger(v) && v > 0 && v < PAGES.length) {
+      return v;
+    }
+  } catch (e) {
+    // 保存が使えない環境では何もしない
+  }
+  return 0;
+}
+
+function saveProgress(index) {
+  try {
+    localStorage.setItem(SAVE_KEY, String(index));
+  } catch (e) {
+    // 保存が使えない環境では何もしない
+  }
+}
+
+function applySteps(page) {
+  const showAll = page.kind !== 'q' || page.figAll;
+
+  // 全表示のときは、終了ステップ(data-e)をもつ図のうち、最後のものだけを表示する
+  let lastEnd = 0;
+  stage.querySelectorAll('[data-e]').forEach(function (g) {
+    lastEnd = Math.max(lastEnd, Number(g.dataset.e));
+  });
+
+  stage.querySelectorAll('[data-s]').forEach(function (g) {
+    const s = Number(g.dataset.s);
+    const e = g.dataset.e ? Number(g.dataset.e) : null;
+    let visible = s <= step && (e === null || step <= e);
+    if (showAll) {
+      visible = e === null || e === lastEnd;
+    }
+    g.style.display = visible ? '' : 'none';
+  });
+}
+
+function renderAnswers(page) {
+  const box = stage.querySelector('.ans');
+  if (!box) {
+    return;
+  }
+  let html = '';
+  for (let i = 0; i < step; i++) {
+    html += '<div>' + page.steps[i] + '</div>';
+  }
+  box.innerHTML = html;
+}
+
+function revealLabel(page) {
+  const word = page.word || '答え';
+  const total = page.steps ? page.steps.length : 0;
+  if (step === 0) {
+    return word + 'を見る';
+  }
+  if (step >= total) {
+    return word + 'は以上です';
+  }
+  return '次の' + word + 'を見る';
+}
+
+function render() {
+  const page = PAGES[pageIndex];
+  let html = '';
+
+  if (page.kind === 'cover') {
+    html = '<div class="cover"><p class="big">' + page.big + '</p>' +
+      (page.goal ? '<p class="goal">' + page.goal + '</p>' : '') + '</div>';
+  } else {
+    html = '<h1>' + page.title + '</h1><p class="q">' + page.q + '</p>' + FIGS[page.fig]();
+    if (page.kind === 'q') {
+      html += '<div class="ans" aria-live="polite"></div>';
+    }
+  }
+
+  stage.innerHTML = html;
+  applySteps(page);
+  renderAnswers(page);
+
+  counter.textContent = (pageIndex + 1) + ' / ' + PAGES.length;
+  prevBtn.disabled = pageIndex === 0;
+  nextBtn.disabled = pageIndex === PAGES.length - 1;
+
+  const isFirst = pageIndex === 0;
+  resumeBtn.hidden = !isFirst;
+  revealBtn.hidden = isFirst;
+  resumeBtn.disabled = loadProgress() === 0;
+  if (!isFirst) {
+    saveProgress(pageIndex);
+  }
+
+  const total = page.kind === 'q' ? page.steps.length : 0;
+  revealBtn.style.visibility = page.kind === 'q' ? 'visible' : 'hidden';
+  revealBtn.disabled = step >= total;
+  revealBtn.textContent = revealLabel(page);
+  stage.scrollTop = 0;
+}
+
+function revealNext() {
+  const page = PAGES[pageIndex];
+  if (page.kind === 'q' && step < page.steps.length) {
+    step++;
+    const page2 = PAGES[pageIndex];
+    applySteps(page2);
+    renderAnswers(page2);
+    const total = page2.steps.length;
+    revealBtn.disabled = step >= total;
+    revealBtn.textContent = revealLabel(page2);
+  }
+}
+
+function go(delta) {
+  const target = pageIndex + delta;
+  if (target < 0 || target >= PAGES.length) {
+    return;
+  }
+  pageIndex = target;
+  step = 0;
+  render();
+}
+
+prevBtn.addEventListener('click', function () {
+  go(-1);
+});
+
+nextBtn.addEventListener('click', function () {
+  go(1);
+});
+
+revealBtn.addEventListener('click', revealNext);
+
+resumeBtn.addEventListener('click', function () {
+  const saved = loadProgress();
+  if (saved > 0) {
+    pageIndex = saved;
+    step = 0;
+    render();
+  }
+});
+
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'ArrowRight') {
+    go(1);
+  } else if (ev.key === 'ArrowLeft') {
+    go(-1);
+  } else if (ev.key === ' ' || ev.key === 'Enter') {
+    ev.preventDefault();
+    revealNext();
+  }
+});
+
+function fitScreen() {
+  const scale = Math.min(window.innerWidth / APP_WIDTH, (window.innerHeight - APP_TOP) / APP_HEIGHT);
+  document.body.style.transform = 'translate(-50%, 0) scale(' + scale + ')';
+}
+
+window.addEventListener('resize', fitScreen);
+
+document.getElementById('headerTitle').textContent = HEADER_TITLE;
+fitScreen();
+render();
+</script>
+</body>
+</html>
