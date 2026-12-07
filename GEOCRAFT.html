@@ -894,10 +894,15 @@
   padding-top: 10px;
   min-height: 118px;
 }
-.part-card.sel {
+.hand-box .part-card {
+  transition: none;
+}
+.hand-box .part-card.sel,
+.hand-box .part-card.sel:hover {
   border-color: #f59e0b;
-  transform: translateY(-10px);
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.4);
+  background: #fffbeb;
+  transform: translateY(-12px);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.5), 0 8px 14px rgba(245, 158, 11, 0.35);
 }
 </style>
 </head>
