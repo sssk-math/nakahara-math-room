@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GEO CRAFT（ジオクラフト）</title>
+<style>
+
+  :root {
+    --stage-w: 960px;
+    --stage-h: 640px;
+    --surface: #ffffff;
+    --surface-soft: #f8fafc;
+    --surface-muted: #f1f5f9;
+    --border: #cbd5e1;
+    --border-strong: #94a3b8;
+    --ink: #0f172a;
+    --ink-sub: #475569;
+    --teal: #0f766e;
+    --teal-bright: #0d9488;
+    --teal-soft: #ccfbf1;
+    --blue: #2563eb;
+    --amber-soft: #fef3c7;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #0f172a;
+    font-family: 'Noto Sans JP', 'Inter', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+    color: var(--ink);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  button { font-family: inherit; }
+
+  /* 固定 960x640 ステージ（上12px余白・横中央） */
+  #stage {
+    position: absolute;
+    left: 50%;
+    top: 12px;
+    width: var(--stage-w);
+    height: var(--stage-h);
+    transform: translateX(-50%) scale(1);
+    transform-origin: top center;
+    background: #f1f5f9;
+    border: 2px solid #334155;
+    border-radius: 16px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ===== ヘッダー ===== */
+  .top-bar {
+    height: 46px;
+    flex-shrink: 0;
+    background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%);
+    color: #f8fafc;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 2px solid var(--teal-bright);
+  }
+  .top-bar, .top-bar * { white-space: nowrap; }
+  .top-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .brand-tag {
+    background: var(--teal-bright);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 900;
+    padding: 3px 9px;
+    border-radius: 6px;
+    letter-spacing: 0.03em;
+  }
+  .info-chip {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    padding: 3px 6px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .oya-badge {
+    background: #f59e0b;
+    color: #0f172a;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .score-pill {
+    background: rgba(2, 6, 23, 0.65);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 3px 11px;
+    font-size: 12.5px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .top-btn {
+    flex-shrink: 0;
+    background: #334155;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 4px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.14s ease, transform 0.1s ease;
+  }
+  .top-btn:hover { background: #475569; }
+  .top-btn:active { transform: scale(0.97); }
+  .top-btn.teal {
+    background: var(--teal-bright);
+    border-color: #2dd4bf;
+    color: #ffffff;
+  }
+  .top-btn.teal:hover { background: var(--teal); }
+
+  /* ===== パネル ===== */
+  .panel {
+    background: rgba(255, 255, 255, 0.94);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 7px 12px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 4px;
+  }
+  .p2-col .panel-head { font-size: 14px; }
+
+  /* ===== ボタン ===== */
+  .ui-btn {
+    border: none;
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: 900;
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.14s ease, opacity 0.14s ease;
+  }
+  .ui-btn:active:not(:disabled) { transform: scale(0.97); }
+  .ui-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-teal { background: var(--teal-bright); color: #ffffff; }
+  .btn-teal:hover:not(:disabled) { background: var(--teal); }
+  .btn-gray { background: #e2e8f0; color: #1e293b; }
+  .btn-gray:hover:not(:disabled) { background: #cbd5e1; }
+  .btn-blue {
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  }
+  .btn-blue:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* ===== 部品ストック表示 ===== */
+  .stock-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .stock-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    border: 1.5px solid transparent;
+  }
+  .pill-line { background: #f1f5f9; border-color: #94a3b8; color: #1e293b; }
+  .pill-parallel { background: #f0f9ff; border-color: #38bdf8; color: #0c4a6e; }
+  .pill-perp { background: #fff1f2; border-color: #fb7185; color: #881337; }
+  .pill-equal { background: #ecfdf5; border-color: #34d399; color: #064e3b; }
+  .pill-angle { background: #fffbeb; border-color: #fbbf24; color: #78350f; }
+
+  /* ===== 部品カード ===== */
+  .part-card {
+    width: 74px;
+    height: 102px;
+    border-radius: 9px;
+    background: #ffffff;
+    border: 2px solid var(--border-strong);
+    box-shadow: 0 3px 6px rgba(15, 23, 42, 0.12);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 4px;
+    position: relative;
+    flex-shrink: 0;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+  }
+  .part-card.playable { cursor: pointer; }
+  .part-card.playable:hover,
+  .part-card.playable:focus-visible {
+    transform: translateY(-6px);
+    box-shadow: 0 8px 16px rgba(37, 99, 235, 0.25);
+    border-color: var(--blue);
+    outline: none;
+  }
+  .part-title {
+    font-size: 12px;
+    font-weight: 900;
+    line-height: 1.1;
+  }
+  .part-sub {
+    font-size: 8.5px;
+    font-weight: 700;
+    color: var(--ink-sub);
+    text-align: center;
+    line-height: 1.1;
+  }
+  .name-badge {
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1.2;
+    padding: 1px 8px;
+    border-radius: 4px;
+    color: #ffffff;
+  }
+  .nb-line { background: #334155; }
+  .nb-parallel { background: #0284c7; }
+  .nb-perp { background: #e11d48; }
+  .nb-equal { background: #059669; }
+  .nb-angle { background: #d97706; }
+  .match-badge {
+    position: absolute;
+    top: -8px;
+    right: -4px;
+    background: #fbbf24;
+    color: #0f172a;
+    font-size: 9px;
+    font-weight: 900;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid #d97706;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+    z-index: 2;
+  }
+  .c-line { border-color: #94a3b8; background: #f1f5f9; }
+  .c-line .part-title { color: #1e293b; }
+  .c-parallel { border-color: #38bdf8; background: #f0f9ff; }
+  .c-parallel .part-title { color: #0c4a6e; }
+  .c-perp { border-color: #fb7185; background: #fff1f2; }
+  .c-perp .part-title { color: #881337; }
+  .c-equal { border-color: #34d399; background: #ecfdf5; }
+  .c-equal .part-title { color: #064e3b; }
+  .c-angle { border-color: #fbbf24; background: #fffbeb; }
+  .c-angle .part-title { color: #78350f; }
+  .hand-caption {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-sub);
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .player-hand-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 112px;
+    padding-top: 6px;
+  }
+
+  /* ===== 部品カプセル・レシピ早見表 ===== */
+  .part-cap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    border: 1px solid;
+    font-size: 12px;
+    font-weight: 900;
+  }
+  .part-cap b {
+    background: rgba(255, 255, 255, 0.85);
+    color: #0f172a;
+    border-radius: 4px;
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  .cap-line { background: #f1f5f9; border-color: #94a3b8; color: #1e293b; }
+  .cap-parallel { background: #f0f9ff; border-color: #38bdf8; color: #0c4a6e; }
+  .cap-perp { background: #fff1f2; border-color: #fb7185; color: #881337; }
+  .cap-equal { background: #ecfdf5; border-color: #34d399; color: #064e3b; }
+  .cap-angle { background: #fffbeb; border-color: #fbbf24; color: #78350f; }
+  .cap-plus { font-weight: 900; color: #64748b; margin: 0 1px; }
+  .ref-block {
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: #ffffff;
+    overflow: hidden;
+  }
+  .ref-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    background: #f0fdfa;
+    border-bottom: 1px solid var(--border);
+  }
+  .ref-name {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    line-height: 1.2;
+  }
+  .ref-name small { font-size: 9px; color: #64748b; font-weight: 700; }
+  .ref-name strong { font-size: 12px; }
+  .ref-pts { font-size: 12px; font-weight: 900; color: #0f766e; }
+  .ref-body {
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ref-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .ref-tag {
+    font-size: 9px;
+    font-weight: 900;
+    color: #475569;
+    background: #e2e8f0;
+    border-radius: 4px;
+    padding: 0 4px;
+    margin-right: 4px;
+  }
+  .ready-badge {
+    background: #059669;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 0 8px;
+    border-radius: 999px;
+  }
+
+  /* ===== 作業台（図形作成） ===== */
+  .p2-banner {
+    background: linear-gradient(90deg, var(--teal) 0%, var(--teal-bright) 100%);
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .p2-layout {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1.06fr 0.94fr;
+    gap: 10px;
+  }
+  .p2-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+  .stock-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-content: flex-start;
+    padding: 3px 0;
+  }
+  .stock-card-btn {
+    width: 84px;
+    height: 100px;
+    border-radius: 9px;
+    background: #ffffff;
+    border: 2px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 4px;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+  .stock-card-btn:hover:not(:disabled) {
+    transform: translateY(-3px);
+    border-color: var(--teal-bright);
+    box-shadow: 0 4px 10px rgba(13, 148, 136, 0.2);
+  }
+  .stock-card-btn:disabled { opacity: 0.36; cursor: not-allowed; }
+  .stock-card-btn .part-title { font-size: 14px; }
+  .stock-card-btn .part-sub { font-size: 10.5px; }
+  .count-tag {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 900;
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+  .workbench-panel {
+    flex: 1;
+    min-height: 0;
+    background: var(--surface-soft);
+    border: 2px dashed var(--teal-bright);
+    border-radius: 12px;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .wb-tray {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-content: flex-start;
+    min-height: 112px;
+    padding: 4px 0;
+  }
+  .wb-msg {
+    font-size: 13px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 7px;
+    background: #e2e8f0;
+    color: #334155;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+  }
+  .wb-msg.ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .wb-msg.warn { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  .built-grid {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    align-content: flex-start;
+    padding-right: 2px;
+  }
+  .built-card {
+    background: #ffffff;
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .built-card svg { width: 88px; height: auto; }
+  .built-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 900;
+  }
+  .pt-pill {
+    background: var(--teal);
+    color: #ffffff;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 12px;
+  }
+  .built-recipe {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-sub);
+    text-align: center;
+    line-height: 1.25;
+  }
+  .built-note {
+    width: 100%;
+    min-height: 24px;
+    margin-top: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #b45309;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .dismantle-btn {
+    margin-top: 4px;
+    width: 100%;
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 0;
+    cursor: pointer;
+  }
+  .dismantle-btn:hover { background: #fee2e2; }
+  .score-summary-box {
+    background: #ffffff;
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .bonus-chip {
+    background: var(--amber-soft);
+    color: #92400e;
+    border: 1px solid #fcd34d;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 900;
+  }
+  .bonus-chip.lit {
+    background: #f59e0b;
+    color: #ffffff;
+    border-color: #d97706;
+  }
+
+  /* ===== モーダル・結果表示 ===== */
+  .modal-layer {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 40;
+  }
+  .modal-layer.hidden { display: none; }
+  .modal-card {
+    width: 100%;
+    max-width: 860px;
+    max-height: 604px;
+    background: #ffffff;
+    border-radius: 15px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-hd {
+    background: #0f172a;
+    color: #ffffff;
+    padding: 11px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14.5px;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+  .modal-bd {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px 18px;
+  }
+  .modal-ft {
+    background: var(--surface-soft);
+    border-top: 1px solid #e2e8f0;
+    padding: 10px 18px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .reveal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .reveal-side {
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    background: var(--surface-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .reveal-side.you { border-color: #38bdf8; }
+  .reveal-side.cpu { border-color: #fb7185; }
+  .reveal-shapes {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    min-height: 156px;
+    max-height: 290px;
+    overflow-y: auto;
+  }
+  .reveal-total-box {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+
+  /* ===== 対戦ログ・バランス調整・トースト ===== */
+  .drawer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 320px;
+    background: #ffffff;
+    border-left: 1px solid #e2e8f0;
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.25);
+    z-index: 45;
+    display: none;
+    flex-direction: column;
+  }
+  .drawer.open { display: flex; }
+  .drawer-hd {
+    background: #1e293b;
+    color: #ffffff;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+  .drawer-hd button {
+    background: none;
+    border: none;
+    color: #cbd5e1;
+    font-size: 14px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .drawer-hd button:hover { color: #ffffff; }
+  .drawer-bd {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px;
+    background: #f8fafc;
+    font-size: 11px;
+  }
+  .log-item {
+    padding: 7px 9px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+    font-weight: 500;
+  }
+  .cfg-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .cfg-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 900;
+    color: #1e293b;
+    margin: 6px 0 3px 0;
+  }
+  .cfg-label:first-child { margin-top: 0; }
+  .cfg-input {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 900;
+    color: #1e293b;
+    font-family: inherit;
+  }
+  .cfg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-weight: 700;
+    color: #334155;
+  }
+  .cfg-row input {
+    width: 64px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 3px 7px;
+    text-align: right;
+    font-weight: 900;
+    font-family: inherit;
+  }
+  .toast {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.95);
+    color: #ffffff;
+    padding: 8px 16px;
+    border: 1px solid #334155;
+    border-radius: 999px;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    font-size: 12px;
+    font-weight: 700;
+    z-index: 70;
+  }
+  .toast.hidden { display: none; }
+
+.geo-main {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cpu-row {
+  height: 54px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+}
+.banner {
+  flex: 1;
+  background: #0f172a;
+  color: #f8fafc;
+  border-radius: 7px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-back-mini {
+  width: 18px;
+  height: 26px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+  border: 1.5px solid #ffffff;
+}
+.bench-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+.bench {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-soft);
+  border: 2px dashed var(--teal-bright);
+  border-radius: 12px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+.bench.dup { border-color: #dc2626; }
+.bench-head {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--teal);
+}
+.bench-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 22px;
+}
+.bench-shape {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.bench-shape svg { width: 70px; height: auto; flex-shrink: 0; }
+.bench-info {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.bench-info .nm { font-size: 14px; font-weight: 900; }
+.bench-btns {
+  display: flex;
+  gap: 4px;
+}
+.bench-btns .ui-btn {
+  flex: 1;
+  padding: 5px 2px;
+  font-size: 11.5px;
+}
+.done-bar {
+  height: 32px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  overflow-x: auto;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.done-chip {
+  background: #e0f2fe;
+  border: 1px solid #38bdf8;
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.hand-area {
+  height: 176px;
+  flex-shrink: 0;
+  padding: 4px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.hand-ctrl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+}
+.hand-box {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  padding-top: 10px;
+  min-height: 118px;
+}
+.part-card.sel {
+  border-color: #f59e0b;
+  transform: translateY(-10px);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.4);
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <header class="top-bar">
+    <div class="top-group">
+      <span class="brand-tag">GEO CRAFT</span>
+      <span class="info-chip">ターン <span id="ui-turn">1</span></span>
+    </div>
+    <div class="top-group">
+      <div class="score-pill">
+        <span style="color:#38bdf8;">あなた: <span id="ui-p">0</span> / <span id="ui-t">50</span>pt</span>
+        <span style="color:#64748b;">|</span>
+        <span style="color:#fb7185;">CPU: <span id="ui-c">0</span>pt</span>
+      </div>
+      <button class="top-btn teal" onclick="openRef()">レシピ早見表</button>
+      <button class="top-btn" onclick="toggleDrawer('drawer-log')" title="ゲームログ">📜</button>
+      <button class="top-btn" onclick="toggleDrawer('drawer-balance')" title="バランス調整">⚙️</button>
+      <button class="top-btn" onclick="newGame()">新規対局</button>
+    </div>
+  </header>
+  <main class="geo-main">
+    <section class="panel cpu-row">
+      <span style="font-size:12px; font-weight:900; color:#be123c;">🤖 CPU</span>
+      <span style="font-size:11.5px; font-weight:700;">手札 <span id="cpu-hand-num">0</span></span>
+      <div id="cpu-backs" style="display:flex; gap:2px;"></div>
+      <div id="cpu-done" style="display:flex; gap:5px; overflow-x:auto;"></div>
+      <div class="banner" id="banner"></div>
+    </section>
+    <section class="bench-area" id="bench-area"></section>
+    <section class="panel done-bar" id="done-bar"></section>
+    <section class="panel hand-area">
+      <div class="hand-ctrl">
+        <span id="hand-hint">あなたの手札</span>
+        <div style="display:flex; gap:6px;">
+          <button class="ui-btn btn-gray" style="padding:5px 12px; font-size:12px;" id="btn-discard" onclick="discardSel()">選択した1枚を捨てる</button>
+          <button class="ui-btn btn-blue" style="padding:5px 14px; font-size:12px;" id="btn-end" onclick="endTurn()">ターン終了</button>
+        </div>
+      </div>
+      <div class="hand-box" id="hand-box"></div>
+    </section>
+  </main>
+  <div class="modal-layer hidden" id="modal-dup" style="z-index:60;">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-hd"><span>⚠️ 同じ図形は確定済みです</span></div>
+      <div class="modal-bd"><p id="dup-msg" style="font-size:13px; font-weight:700; margin:0;"></p></div>
+      <div class="modal-ft"><button class="ui-btn btn-teal" onclick="document.getElementById('modal-dup').classList.add('hidden')">OK</button></div>
+    </div>
+  </div>
+  <div class="modal-layer hidden" id="modal-ref" style="z-index:55;">
+    <div class="modal-card">
+      <div class="modal-hd"><span>📖 レシピ早見表</span><button class="top-btn" onclick="document.getElementById('modal-ref').classList.add('hidden')">閉じる ✕</button></div>
+      <div class="modal-bd"><div id="ref-list" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;"></div></div>
+    </div>
+  </div>
+  <div class="modal-layer hidden" id="modal-end" style="z-index:60;">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-hd"><span id="end-title"></span></div>
+      <div class="modal-bd"><p id="end-msg" style="font-size:14px; font-weight:700; margin:0;"></p></div>
+      <div class="modal-ft"><button class="ui-btn btn-blue" onclick="newGame()">もう一度遊ぶ</button></div>
+    </div>
+  </div>
+</div>
+<script>
+
+/**
+ * 図形カードゲーム 共通モジュール（こいこい／はなあわせ共用）
+ */
+
+// ===== 部品カード =====
+const PART_KEYS = ['line', 'parallel', 'perp', 'equal', 'angle'];
+
+const PART_META = {
+  line:     { key: 'line',     name: '直線', sub: '辺の土台',     cardCls: 'c-line',     pillCls: 'pill-line' },
+  parallel: { key: 'parallel', name: '平行', sub: '平行な対辺',   cardCls: 'c-parallel', pillCls: 'pill-parallel' },
+  perp:     { key: 'perp',     name: '垂直', sub: '直角(90°)',   cardCls: 'c-perp',     pillCls: 'pill-perp' },
+  equal:    { key: 'equal',    name: '等号', sub: '等しい辺・角', cardCls: 'c-equal',    pillCls: 'pill-equal' },
+  angle:    { key: 'angle',    name: '角',   sub: '角の条件',     cardCls: 'c-angle',    pillCls: 'pill-angle' }
+};
+
+function renderPartArt(key) {
+  switch (key) {
+    case 'line':
+      return `<svg width="44" height="38" viewBox="0 0 44 38">
+        <line x1="7" y1="30" x2="37" y2="8" stroke="#334155" stroke-width="3.8" stroke-linecap="round"/>
+        <circle cx="7" cy="30" r="3.2" fill="#1e293b"/>
+        <circle cx="37" cy="8" r="3.2" fill="#1e293b"/>
+      </svg>`;
+    case 'parallel':
+      return `<svg width="44" height="38" viewBox="0 0 44 38">
+        <line x1="7" y1="12" x2="37" y2="12" stroke="#0284c7" stroke-width="3.4" stroke-linecap="round"/>
+        <polyline points="19,8.5 24.5,12 19,15.5" fill="none" stroke="#0369a1" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="7" y1="26" x2="37" y2="26" stroke="#0284c7" stroke-width="3.4" stroke-linecap="round"/>
+        <polyline points="19,22.5 24.5,26 19,29.5" fill="none" stroke="#0369a1" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    case 'perp':
+      return `<svg width="44" height="38" viewBox="0 0 44 38">
+        <line x1="12" y1="6" x2="12" y2="31" stroke="#e11d48" stroke-width="3.4" stroke-linecap="round"/>
+        <line x1="6" y1="31" x2="37" y2="31" stroke="#e11d48" stroke-width="3.4" stroke-linecap="round"/>
+        <polyline points="12,21.5 21.5,21.5 21.5,31" fill="none" stroke="#be123c" stroke-width="2.1"/>
+      </svg>`;
+    case 'equal':
+      return `<svg width="44" height="38" viewBox="0 0 44 38">
+        <line x1="10" y1="14" x2="34" y2="14" stroke="#059669" stroke-width="3.8" stroke-linecap="round"/>
+        <line x1="10" y1="24" x2="34" y2="24" stroke="#059669" stroke-width="3.8" stroke-linecap="round"/>
+      </svg>`;
+    case 'angle':
+      return `<svg width="44" height="38" viewBox="0 0 44 38">
+        <polyline points="35,9 10,29 37,29" fill="none" stroke="#d97706" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 20,21 A 13,13 0 0,1 23,29" fill="none" stroke="#b45309" stroke-width="2.3"/>
+      </svg>`;
+    default:
+      return '';
+  }
+}
+
+PART_KEYS.forEach(k => { PART_META[k].svg = renderPartArt(k); });
+
+// 手札枚数(6/8)とルールモード(basic/advanced)ごとの山札構成
+const DECK_COMPOSITIONS = {
+  6: {
+    basic: { line: 20, equal: 10, parallel: 8, perp: 10, angle: 0 },
+    advanced: { line: 22, equal: 12, parallel: 8, perp: 8, angle: 6 }
+  },
+  8: {
+    basic: { line: 24, equal: 12, parallel: 8, perp: 12, angle: 0 },
+    advanced: { line: 26, equal: 14, parallel: 10, perp: 8, angle: 6 }
+  }
+};
+
+function getDeckTotal(handSize, mode) {
+  return Object.values(DECK_COMPOSITIONS[handSize][mode]).reduce((a, c) => a + c, 0);
+}
+
+// 基本ルールでは「角」カードを表示しない
+function visiblePartKeys(mode) {
+  return mode === 'basic' ? PART_KEYS.filter(k => k !== 'angle') : PART_KEYS;
+}
+
+function renderStockPills(elId, stock, mode) {
+  document.getElementById(elId).innerHTML = visiblePartKeys(mode).map(k =>
+    `<span class="stock-pill ${PART_META[k].pillCls}">${PART_META[k].name} <strong>${stock[k] || 0}</strong></span>`
+  ).join('');
+}
+
+function sumMap(map) {
+  return Object.values(map).reduce((a, c) => a + c, 0);
+}
+
+function canAfford(stock, req) {
+  return PART_KEYS.every(k => (stock[k] || 0) >= (req[k] || 0));
+}
+
+function sameReq(a, b) {
+  return PART_KEYS.every(k => (a[k] || 0) === (b[k] || 0));
+}
+
+function formatCardMap(map, sep) {
+  return PART_KEYS
+    .filter(k => map[k] > 0)
+    .map(k => `${PART_META[k].name}×${map[k]}`)
+    .join(sep || ' + ');
+}
+
+function partCapsules(r) {
+  return PART_KEYS.filter(k => r[k] > 0).map((k, i) => {
+    const cap = `<span class="part-cap cap-${k}"><span>${PART_META[k].name}</span><b>${r[k]}</b></span>`;
+    return `<span style="white-space:nowrap;">${i > 0 ? '<span class="cap-plus">＋</span>' : ''}${cap}</span>`;
+  }).join('');
+}
+
+// ===== 図形データ（三角形5種・四角形9種＋強化レシピ） =====
+
+// ---- 図形SVG生成（既存の形を流用し、成立条件に応じた印を付ける） ----
+// 印: ['t',辺始点,辺終点,本数]=辺の等号(短線) / ['p',始点,終点,位置]=平行(矢じり)
+//     ['r',頂点,隣1,隣2]=直角 / ['a',頂点,隣1,隣2,本数]=角の等号(弧)
+function unitVec(a, b) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy);
+  return [dx / len, dy / len];
+}
+
+function buildArt(P, marks) {
+  const pts = P.map(p => p.join(',')).join(' ');
+  let s = `<svg viewBox="0 0 74 48">`;
+  s += `<polygon points="${pts}" fill="#ccfbf1" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>`;
+
+  marks.forEach(m => {
+    const k = m[0];
+    if (k === 't') {
+      const A = P[m[1]], B = P[m[2]], n = m[3];
+      const u = unitVec(A, B);
+      const nv = [-u[1], u[0]];
+      const c = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+      for (let i = 0; i < n; i++) {
+        const o = (i - (n - 1) / 2) * 3.4;
+        const x = c[0] + u[0] * o;
+        const y = c[1] + u[1] * o;
+        s += `<line x1="${(x + nv[0] * 3.6).toFixed(1)}" y1="${(y + nv[1] * 3.6).toFixed(1)}" x2="${(x - nv[0] * 3.6).toFixed(1)}" y2="${(y - nv[1] * 3.6).toFixed(1)}" stroke="#dc2626" stroke-width="1.9"/>`;
+      }
+    } else if (k === 'p') {
+      const A = P[m[1]], B = P[m[2]], fr = m[3] || 0.5;
+      const u = unitVec(A, B);
+      const nv = [-u[1], u[0]];
+      const c = [A[0] + (B[0] - A[0]) * fr, A[1] + (B[1] - A[1]) * fr];
+      const p1 = [c[0] - u[0] * 2.5 + nv[0] * 3.5, c[1] - u[1] * 2.5 + nv[1] * 3.5];
+      const p2 = [c[0] + u[0] * 2.5, c[1] + u[1] * 2.5];
+      const p3 = [c[0] - u[0] * 2.5 - nv[0] * 3.5, c[1] - u[1] * 2.5 - nv[1] * 3.5];
+      s += `<polyline points="${p1.map(v => v.toFixed(1))} ${p2.map(v => v.toFixed(1))} ${p3.map(v => v.toFixed(1))}" fill="none" stroke="#059669" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`;
+    } else if (k === 'r') {
+      const V = P[m[1]];
+      const ua = unitVec(V, P[m[2]]);
+      const ub = unitVec(V, P[m[3]]);
+      const q1 = [V[0] + ua[0] * 7, V[1] + ua[1] * 7];
+      const q2 = [q1[0] + ub[0] * 7, q1[1] + ub[1] * 7];
+      const q3 = [V[0] + ub[0] * 7, V[1] + ub[1] * 7];
+      s += `<polyline points="${q1.map(v => v.toFixed(1))} ${q2.map(v => v.toFixed(1))} ${q3.map(v => v.toFixed(1))}" fill="none" stroke="#dc2626" stroke-width="1.8"/>`;
+    } else if (k === 'a') {
+      const V = P[m[1]];
+      const ua = unitVec(V, P[m[2]]);
+      const ub = unitVec(V, P[m[3]]);
+      const sweep = (ua[0] * ub[1] - ua[1] * ub[0]) > 0 ? 1 : 0;
+      for (let i = 0; i < m[4]; i++) {
+        const r = 8 + i * 3.2;
+        const sx = V[0] + ua[0] * r, sy = V[1] + ua[1] * r;
+        const ex = V[0] + ub[0] * r, ey = V[1] + ub[1] * r;
+        s += `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} A ${r} ${r} 0 0 ${sweep} ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#dc2626" stroke-width="1.8"/>`;
+      }
+    }
+  });
+  return s + `</svg>`;
+}
+
+// 図形ごとの形（頂点座標）
+const POLY = {
+  tri_other: [[10, 41], [64, 41], [25, 9]],
+  tri_right: [[16, 41], [60, 41], [16, 9]],
+  tri_iso: [[16, 41], [58, 41], [37, 7]],
+  tri_equi: [[16, 42], [58, 42], [37, 6]],
+  tri_right_iso: [[18, 41], [54, 41], [18, 5]],
+  quad_other: [[12, 39], [62, 42], [54, 11], [20, 7]],
+  trap: [[10, 40], [64, 40], [50, 10], [22, 10]],
+  right_trap: [[16, 40], [62, 40], [47, 10], [16, 10]],
+  iso_trap: [[12, 40], [62, 40], [50, 10], [24, 10]],
+  para: [[10, 40], [52, 40], [64, 10], [22, 10]],
+  kite: [[37, 4], [58, 18], [37, 44], [16, 18]],
+  rhombus: [[37, 4], [64, 24], [37, 44], [10, 24]],
+  rect: [[13, 9], [61, 9], [61, 39], [13, 39]],
+  square: [[20, 7], [54, 7], [54, 41], [20, 41]]
+};
+
+// 常設カード（分岐時のみ使用）
+const JOKER_NAMES = { next: '隣り合う', opp: '向かい合う', par: '平行である', notpar: '平行でない', adjang: '隣り合う2角', oppang: '向かい合う2角' };
+
+// mode: 'basic'=定義 / 'advanced'=性質
+function REC(req, mode, pts, polyKey, marks, joker, kind) {
+  return {
+    req,
+    mode,
+    kind: kind || (mode === 'basic' ? 'def' : 'prop'),
+    pts,
+    joker: joker || null,
+    svg: buildArt(POLY[polyKey], marks)
+  };
+}
+
+// recipes[0]は必ず「定義（基本）」にする
+function SH(id, name, category, recipes) {
+  return { id, name, category, group: category === 'triangle' ? '三角形' : '四角形', defaultPts: recipes[0].pts, recipes };
+}
+
+const ALL_PAR = (fr) => [['p', 0, 1, fr], ['p', 3, 2, fr], ['p', 1, 2, fr], ['p', 0, 3, fr]];
+const ALL_TICK1 = [['t', 0, 1, 1], ['t', 1, 2, 1], ['t', 2, 3, 1], ['t', 3, 0, 1]];
+const ALL_RIGHT = [['r', 0, 1, 3], ['r', 1, 0, 2], ['r', 2, 1, 3], ['r', 3, 0, 2]];
+
+const SHAPES = [
+  // --- 三角形（5種） ---
+  SH('tri_other', 'その他の三角形', 'triangle', [
+    REC({ line: 3 }, 'basic', 3, 'tri_other', [])
+  ]),
+  SH('tri_right', '直角三角形', 'triangle', [
+    REC({ line: 3, perp: 1 }, 'basic', 5, 'tri_right', [['r', 0, 1, 2]])
+  ]),
+  SH('tri_isosceles', '二等辺三角形', 'triangle', [
+    REC({ line: 3, equal: 1 }, 'basic', 5, 'tri_iso', [['t', 0, 2, 1], ['t', 1, 2, 1]]),
+    REC({ line: 3, angle: 1, equal: 1 }, 'advanced', 7, 'tri_iso', [['a', 0, 1, 2, 1], ['a', 1, 0, 2, 1]])
+  ]),
+  SH('tri_equilateral', '正三角形', 'triangle', [
+    REC({ line: 3, equal: 2 }, 'basic', 7, 'tri_equi', [['t', 0, 1, 1], ['t', 1, 2, 1], ['t', 2, 0, 1]]),
+    REC({ line: 3, angle: 2, equal: 2 }, 'advanced', 9, 'tri_equi', [['a', 0, 1, 2, 1], ['a', 1, 0, 2, 1], ['a', 2, 0, 1, 1]])
+  ]),
+  SH('tri_right_iso', '直角二等辺三角形', 'triangle', [
+    REC({ line: 3, perp: 1, equal: 1 }, 'basic', 8, 'tri_right_iso', [['r', 0, 1, 2], ['t', 0, 1, 1], ['t', 0, 2, 1]])
+  ]),
+
+  // --- 四角形（9種） ---
+  SH('quad_other', 'その他の四角形', 'quad', [
+    REC({ line: 4 }, 'basic', 4, 'quad_other', [])
+  ]),
+  SH('quad_trapezoid', '台形', 'quad', [
+    REC({ line: 4, parallel: 1 }, 'basic', 5, 'trap', [['p', 0, 1], ['p', 3, 2]])
+  ]),
+  SH('quad_right_trapezoid', '直角台形', 'quad', [
+    REC({ line: 4, parallel: 1, perp: 1 }, 'basic', 7, 'right_trap', [['p', 0, 1], ['p', 3, 2], ['r', 0, 1, 3]])
+  ]),
+  SH('quad_iso_trapezoid', '等脚台形', 'quad', [
+    REC({ line: 4, parallel: 1, equal: 1 }, 'basic', 7, 'iso_trap', [['p', 0, 1], ['p', 3, 2], ['t', 1, 2, 1], ['t', 3, 0, 1]], 'notpar'),
+    REC({ line: 4, parallel: 1, angle: 1, equal: 1 }, 'advanced', 9, 'iso_trap', [['p', 0, 1], ['p', 3, 2], ['a', 0, 1, 3, 1], ['a', 1, 0, 2, 1]])
+  ]),
+  SH('quad_parallelogram', '平行四辺形', 'quad', [
+    REC({ line: 4, parallel: 2 }, 'basic', 7, 'para', ALL_PAR(0.5)),
+    REC({ line: 4, equal: 2 }, 'advanced', 9, 'para', [['t', 0, 1, 1], ['t', 3, 2, 1], ['t', 1, 2, 2], ['t', 0, 3, 2]], 'opp'),
+    REC({ line: 4, parallel: 1, equal: 1 }, 'advanced', 9, 'para', [['p', 0, 1, 0.25], ['p', 3, 2, 0.25], ['t', 0, 1, 1], ['t', 3, 2, 1]], 'par'),
+    REC({ line: 4, angle: 2, equal: 2 }, 'advanced', 10, 'para', [['a', 0, 1, 3, 1], ['a', 2, 1, 3, 1], ['a', 1, 0, 2, 2], ['a', 3, 0, 2, 2]])
+  ]),
+  SH('quad_kite', '凧形', 'quad', [
+    REC({ line: 4, equal: 2 }, 'basic', 7, 'kite', [['t', 0, 1, 1], ['t', 3, 0, 1], ['t', 1, 2, 2], ['t', 2, 3, 2]], 'next')
+  ]),
+  SH('quad_rhombus', 'ひし形', 'quad', [
+    REC({ line: 4, equal: 3 }, 'basic', 9, 'rhombus', ALL_TICK1),
+    REC({ line: 4, parallel: 2, equal: 1 }, 'advanced', 10, 'rhombus', [...ALL_PAR(0.22), ['t', 0, 1, 1], ['t', 1, 2, 1]])
+  ]),
+  SH('quad_rectangle', '長方形', 'quad', [
+    REC({ line: 4, perp: 3 }, 'basic', 9, 'rect', ALL_RIGHT.slice(0, 3)),
+    REC({ line: 4, parallel: 2, perp: 1 }, 'advanced', 10, 'rect', [...ALL_PAR(0.5), ['r', 0, 1, 3]]),
+    REC({ line: 4, parallel: 2, angle: 1, equal: 1 }, 'advanced', 11, 'rect', [...ALL_PAR(0.5), ['a', 0, 1, 3, 1], ['a', 1, 0, 2, 1]], 'adjang')
+  ]),
+  SH('quad_square', '正方形', 'quad', [
+    REC({ line: 4, perp: 3, equal: 3 }, 'basic', 15, 'square', [...ALL_RIGHT, ...ALL_TICK1]),
+    REC({ line: 4, perp: 3, equal: 1 }, 'advanced', 12, 'square', [...ALL_RIGHT, ['t', 0, 1, 1], ['t', 1, 2, 1]], 'next'),
+    REC({ line: 4, equal: 3, perp: 1 }, 'advanced', 12, 'square', [...ALL_TICK1, ['r', 0, 1, 3]]),
+    REC({ line: 4, parallel: 2, perp: 1, equal: 1 }, 'advanced', 13, 'square', [...ALL_PAR(0.22), ['r', 0, 1, 3], ['t', 0, 1, 1], ['t', 1, 2, 1]]),
+    REC({ line: 4, equal: 4, angle: 1 }, 'advanced', 14, 'square', [...ALL_TICK1, ['a', 0, 1, 3, 1], ['a', 1, 0, 2, 1]], 'adjang')
+  ])
+];
+
+// ---- 強化レシピ（図形を変えずに条件カードを重ねて加点／進化ボーナス対象外） ----
+(function () {
+  const add = (id, rec) => {
+    SHAPES.find(s => s.id === id).recipes.push(rec);
+  };
+  add('quad_square', REC({ line: 4, perp: 3, equal: 3, parallel: 1 }, 'basic', 17, 'square', [...ALL_RIGHT, ...ALL_TICK1, ['p', 0, 1, 0.2], ['p', 3, 2, 0.2]], null, 'enh'));
+  add('quad_square', REC({ line: 4, perp: 3, equal: 3, parallel: 2 }, 'basic', 19, 'square', [...ALL_RIGHT, ...ALL_TICK1, ...ALL_PAR(0.2)], null, 'enh'));
+  add('quad_square', REC({ line: 4, equal: 4, angle: 1, parallel: 1 }, 'advanced', 16, 'square', [...ALL_TICK1, ['a', 0, 1, 3, 1], ['a', 1, 0, 2, 1], ['p', 0, 1, 0.2], ['p', 3, 2, 0.2]], null, 'enh'));
+  add('quad_square', REC({ line: 4, equal: 4, angle: 1, parallel: 2 }, 'advanced', 18, 'square', [...ALL_TICK1, ['a', 0, 1, 3, 1], ['a', 1, 0, 2, 1], ...ALL_PAR(0.2)], null, 'enh'));
+  add('quad_rectangle', REC({ line: 4, perp: 3, parallel: 1 }, 'basic', 11, 'rect', [...ALL_RIGHT, ['p', 0, 1], ['p', 3, 2]], null, 'enh'));
+  add('quad_rectangle', REC({ line: 4, perp: 3, parallel: 2 }, 'basic', 13, 'rect', [...ALL_RIGHT, ...ALL_PAR(0.5)], null, 'enh'));
+  add('quad_rectangle', REC({ line: 4, perp: 4 }, 'basic', 11, 'rect', [...ALL_RIGHT], null, 'enh'));
+  add('quad_rhombus', REC({ line: 4, equal: 3, parallel: 1 }, 'basic', 11, 'rhombus', [...ALL_TICK1, ['p', 0, 1, 0.22], ['p', 3, 2, 0.22]], null, 'enh'));
+  add('quad_rhombus', REC({ line: 4, equal: 3, parallel: 2 }, 'basic', 13, 'rhombus', [...ALL_TICK1, ...ALL_PAR(0.22)], null, 'enh'));
+  add('quad_rhombus', REC({ line: 4, equal: 4 }, 'basic', 11, 'rhombus', [['t', 0, 1, 2], ['t', 1, 2, 2], ['t', 2, 3, 2], ['t', 3, 0, 2]], null, 'enh'));
+  add('quad_rectangle', REC({ line: 4, perp: 3, equal: 1 }, 'basic', 11, 'rect', [...ALL_RIGHT.slice(0, 3), ['t', 0, 1, 1], ['t', 3, 2, 1]], 'opp', 'enh'));
+  add('quad_rectangle', REC({ line: 4, perp: 3, equal: 2 }, 'basic', 13, 'rect', [...ALL_RIGHT.slice(0, 3), ['t', 0, 1, 1], ['t', 3, 2, 1], ['t', 1, 2, 2], ['t', 0, 3, 2]], null, 'enh'));
+  add('quad_rhombus', REC({ line: 4, equal: 4, angle: 1 }, 'advanced', 11, 'rhombus', [...ALL_TICK1, ['a', 1, 0, 2, 1], ['a', 3, 0, 2, 1]], 'oppang', 'enh'));
+  add('quad_rhombus', REC({ line: 4, equal: 5, angle: 2 }, 'advanced', 13, 'rhombus', [...ALL_TICK1, ['a', 1, 0, 2, 1], ['a', 3, 0, 2, 1], ['a', 0, 1, 3, 1], ['a', 2, 1, 3, 1]], null, 'enh'));
+  add('quad_parallelogram', REC({ line: 4, parallel: 2, angle: 1, equal: 1 }, 'advanced', 9, 'para', [...ALL_PAR(0.5), ['a', 0, 1, 3, 1], ['a', 2, 1, 3, 1]], 'oppang', 'enh'));
+  add('quad_parallelogram', REC({ line: 4, parallel: 2, angle: 2, equal: 2 }, 'advanced', 11, 'para', [...ALL_PAR(0.5), ['a', 0, 1, 3, 1], ['a', 2, 1, 3, 1], ['a', 1, 0, 2, 2], ['a', 3, 0, 2, 2]], null, 'enh'));
+  add('tri_equilateral', REC({ line: 3, equal: 3, angle: 1 }, 'advanced', 9, 'tri_equi', [['t', 0, 1, 1], ['t', 1, 2, 1], ['t', 2, 0, 1], ['a', 0, 1, 2, 1], ['a', 1, 0, 2, 1]], null, 'enh'));
+  add('tri_equilateral', REC({ line: 3, equal: 4, angle: 2 }, 'advanced', 11, 'tri_equi', [['t', 0, 1, 1], ['t', 1, 2, 1], ['t', 2, 0, 1], ['a', 0, 1, 2, 1], ['a', 1, 0, 2, 1], ['a', 2, 0, 1, 1]], null, 'enh'));
+  add('quad_iso_trapezoid', REC({ line: 4, parallel: 1, equal: 2, angle: 1 }, 'advanced', 9, 'iso_trap', [['p', 0, 1], ['p', 3, 2], ['t', 1, 2, 1], ['t', 3, 0, 1], ['a', 0, 1, 3, 1], ['a', 1, 0, 2, 1]], null, 'enh'));
+  add('tri_isosceles', REC({ line: 3, equal: 2, angle: 1 }, 'advanced', 7, 'tri_iso', [['t', 0, 2, 1], ['t', 1, 2, 1], ['a', 0, 1, 2, 1], ['a', 1, 0, 2, 1]], null, 'enh'));
+})();
+
+const REF_DESC = {
+  tri_other: ['3本の直線で囲まれた三角形'],
+  tri_right: ['1つの角が直角'],
+  tri_isosceles: ['2つの辺が等しい', '2つの底角が等しい', '2辺が等しく、2つの底角も等しい'],
+  tri_equilateral: ['3つの辺がすべて等しい', '3つの角がすべて等しい', '3辺が等しく、1組の角も等しい', '3辺が等しく、2組の角も等しい'],
+  tri_right_iso: ['直角で、2つの辺が等しい'],
+  quad_other: ['4本の直線で囲まれた四角形'],
+  quad_trapezoid: ['1組の対辺が平行'],
+  quad_right_trapezoid: ['1組の対辺が平行で、直角がある'],
+  quad_iso_trapezoid: ['1組の対辺が平行で、平行でない2辺が等しい', '1組の対辺が平行で、底角が等しい', '平行・脚の長さ・底角がそろっている'],
+  quad_parallelogram: ['2組の対辺が平行', '2組の対辺がそれぞれ等しい', '1組の対辺が平行で等しい', '2組の対角がそれぞれ等しい', '2組の対辺が平行で、向かい合う1組の角が等しい', '2組の対辺が平行で、2組の対角が等しい'],
+  quad_kite: ['隣り合う2辺が2組等しい'],
+  quad_rhombus: ['4つの辺がすべて等しい', '2組の対辺が平行で、隣り合う辺が等しい', '3辺が等しく、1組の対辺が平行', '3辺が等しく、2組の対辺が平行', '4つの辺がすべて等しい（強化）'],
+  quad_rectangle: ['4つの角がすべて直角', '2組の対辺が平行で、1つの角が直角', '2組の対辺が平行で、隣り合う2角が等しい', '4つの角が直角で、1組の対辺が平行', '4つの角が直角で、2組の対辺が平行', '4つの角がすべて直角（強化）'],
+  quad_square: ['4つの角が直角で、4つの辺が等しい', '4つの角が直角で、隣り合う辺が等しい', '4つの辺が等しく、1つの角が直角', '2組の対辺が平行で、直角と隣り合う辺の等しさがある', '4つの辺が等しく、1組の角が等しい', '正方形に1組の平行を重ねて強化', '正方形に2組の平行を重ねて強化', '角の等しい正方形に1組の平行を重ねて強化', '角の等しい正方形に2組の平行を重ねて強化']
+};
+
+function getShapeById(id) {
+  return SHAPES.find(s => s.id === id);
+}
+
+function getShapePoints(id) {
+  return balanceConfig.points[id] ?? getShapeById(id).defaultPts;
+}
+
+// レシピ単位の点数（バランス調整パネルの図形点数との差分を連動）
+function getRecipePts(shape, recipe) {
+  return recipe.pts + (getShapePoints(shape.id) - shape.defaultPts);
+}
+
+// 異種図形ボーナス：完成図形の「種類数」に応じて加算
+function varietyBonusFor(kinds) {
+  if (kinds >= 4) return balanceConfig.variety4;
+  if (kinds >= 3) return balanceConfig.variety3;
+  return 0;
+}
+
+// 同じ部品で成立する図形が複数あるとき、常設カードで分岐させる
+// list: 成立候補（高得点順）／戻り値: { cand: 確定した候補 or null, branch: 分岐候補 or null }
+function resolveBranch(list, joker) {
+  const top = list[0];
+  const group = top.recipe.joker
+    ? list.filter(o => o.recipe.joker && sameReq(o.recipe.req, top.recipe.req))
+    : [];
+  if (group.length >= 2) {
+    return { cand: group.find(o => o.recipe.joker === joker) || null, branch: group };
+  }
+  return { cand: top, branch: null };
+}
+
+function renderJokerChoices(el, branch, selected, onPick) {
+  el.innerHTML = '';
+  el.style.display = branch ? 'flex' : 'none';
+  if (!branch) return;
+  branch.forEach(o => {
+    const on = selected === o.recipe.joker;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ui-btn';
+    btn.style.cssText = `padding:4px 9px; font-size:11px; border:2px solid ${on ? '#d97706' : '#fcd34d'}; background:${on ? '#fde68a' : '#fffbeb'}; color:#78350f;`;
+    btn.textContent = `「${JOKER_NAMES[o.recipe.joker]}」→ ${o.shape.name}（${o.pts}pt）`;
+    btn.addEventListener('click', () => onPick(o.recipe.joker));
+    el.appendChild(btn);
+  });
+}
+
+// レシピ早見表の1図形ぶん（opts: ready=作成可能表示 / group=分類表示 / title=ツールチップ）
+function miniArt(svg) {
+  return svg.replace('<svg ', '<svg width="56" height="36" ');
+}
+
+function refBlockHtml(shape, mode, opts) {
+  const o = opts || {};
+  const ptsList = shape.recipes.map(r => getRecipePts(shape, r));
+  const lo = Math.min(...ptsList);
+  const hi = Math.max(...ptsList);
+  const rows = shape.recipes.map((r, i) => {
+    const off = r.mode === 'advanced' && mode === 'basic';
+    const joker = r.joker ? `<span class="ref-tag">常設「${JOKER_NAMES[r.joker]}」</span>` : '';
+    const kind = r.kind === 'enh' ? '強化' : (r.mode === 'basic' ? '定義' : '性質');
+    const desc = (REF_DESC[shape.id] && REF_DESC[shape.id][i]) || '';
+    return `<div style="display:flex; align-items:center; gap:6px; ${i > 0 ? 'border-top:1px dashed #94a3b8; padding-top:5px; margin-top:1px;' : ''} ${off ? 'opacity:0.4;' : ''}">
+      ${miniArt(r.svg)}
+      <div style="flex:1; display:flex; flex-direction:column; gap:3px;">
+        <div class="ref-row"><span class="ref-tag">${kind}</span><span style="font-size:11px; font-weight:700; color:#0f172a;">${desc}</span></div>
+        <div style="display:flex; align-items:flex-start;"><span class="ref-tag" style="flex-shrink:0; margin-top:2px;">部品</span><div class="ref-row">${partCapsules(r.req)}${joker}</div></div>
+      </div>
+      <span style="font-size:12px; font-weight:900; color:#0f766e;">${getRecipePts(shape, r)}点</span>
+    </div>`;
+  }).join('');
+
+  return `<div class="ref-block" data-id="${shape.id}" ${o.title ? `title="${o.title}"` : ''} style="${o.ready ? 'border:2px solid #10b981; box-shadow:0 0 0 2px #a7f3d0;' : ''}">
+    <div class="ref-head">
+      <span class="ref-name">${o.group ? `<small>${shape.group}</small>` : ''}<strong>${shape.name}</strong></span>
+      ${o.ready ? '<span class="ready-badge">作成/進化可!</span>' : ''}
+      <span class="ref-pts">${lo === hi ? lo : lo + '〜' + hi}点</span>
+    </div>
+    <div class="ref-body">${rows}</div>
+  </div>`;
+}
+
+// ===== 対戦ログ・トースト・ドロワー =====
+const gameLogs = [];
+
+function renderLog() {
+  const el = document.getElementById('game-log-list');
+  if (el) el.innerHTML = gameLogs.map(line => `<div class="log-item">${line}</div>`).join('');
+}
+
+function addLog(text) {
+  gameLogs.unshift(text);
+  renderLog();
+}
+
+function clearLog() {
+  gameLogs.length = 0;
+  renderLog();
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const box = document.getElementById('toast-box');
+  box.textContent = msg;
+  box.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
+}
+
+function toggleDrawer(id) {
+  const el = document.getElementById(id);
+  const willOpen = !el.classList.contains('open');
+  document.getElementById('drawer-log').classList.remove('open');
+  document.getElementById('drawer-balance').classList.remove('open');
+  if (willOpen) {
+    if (id === 'drawer-balance') BalancePanel.populate();
+    el.classList.add('open');
+  }
+}
+
+// ===== バランス調整パネル（保存キーはゲームごとに固定） =====
+const balanceConfig = { points: {} };
+
+const BALANCE_VARIETY = [
+  { id: 'variety3', cls: 'cfg-variety3', label: '異種図形ボーナス：3種以上 (pt)', def: 2 },
+  { id: 'variety4', cls: 'cfg-variety4', label: '異種図形ボーナス：4種以上 (pt)', def: 4 }
+];
+
+const BalancePanel = (function () {
+  let storageKey = '';
+  let fields = [];
+  let onApply = null;
+  let onRestart = null;
+
+  function refreshLabels() {
+    fields.forEach(f => {
+      document.querySelectorAll('.' + f.cls).forEach(el => { el.textContent = balanceConfig[f.id]; });
+    });
+  }
+
+  function load() {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (!saved) return;
+      const parsed = JSON.parse(saved);
+      fields.forEach(f => {
+        if (typeof parsed[f.id] === 'number') balanceConfig[f.id] = parsed[f.id];
+      });
+      if (parsed.points) {
+        Object.keys(parsed.points).forEach(k => {
+          if (balanceConfig.points[k] !== undefined) balanceConfig.points[k] = Number(parsed.points[k]);
+        });
+      }
+    } catch (e) {
+      console.warn('Config load failed:', e);
+    }
+  }
+
+  function populate() {
+    fields.forEach(f => { document.getElementById('cfg-input-' + f.id).value = balanceConfig[f.id]; });
+    document.getElementById('cfg-shapes-inputs').innerHTML = SHAPES.map(s => `
+      <div class="cfg-row">
+        <span>${s.name}</span>
+        <input type="number" id="cfg-pt-${s.id}" value="${getShapePoints(s.id)}" min="1" max="50">
+      </div>
+    `).join('');
+    refreshLabels();
+  }
+
+  function apply() {
+    refreshLabels();
+    if (onApply) onApply();
+  }
+
+  return {
+    // opts: storageKey / intro / fields / restartLabel / onRestart / onApply
+    init(opts) {
+      storageKey = opts.storageKey;
+      fields = opts.fields;
+      onApply = opts.onApply;
+      onRestart = opts.onRestart;
+      fields.forEach(f => { balanceConfig[f.id] = f.def; });
+      SHAPES.forEach(s => { balanceConfig.points[s.id] = s.defaultPts; });
+      load();
+
+      const fieldsHtml = fields.map(f => `
+        <label class="cfg-label">${f.label}</label>
+        <input type="number" class="cfg-input" id="cfg-input-${f.id}" min="0" max="20">
+      `).join('');
+      document.getElementById('stage').insertAdjacentHTML('beforeend', `
+        <div class="drawer" id="drawer-log">
+          <div class="drawer-hd"><span>📜 対戦ログ（棋譜）</span><button onclick="toggleDrawer('drawer-log')">✕</button></div>
+          <div class="drawer-bd" id="game-log-list"></div>
+        </div>
+        <div class="drawer" id="drawer-balance">
+          <div class="drawer-hd"><span>⚙️ バランス調整テストパネル</span><button onclick="toggleDrawer('drawer-balance')">✕</button></div>
+          <div class="drawer-bd">
+            <p style="margin:0 0 10px 0; line-height:1.6; color:#475569;">${opts.intro}</p>
+            <div class="cfg-card">${fieldsHtml}</div>
+            <div class="cfg-card">
+              <div class="cfg-label">各図形の基本点数 (pt)<br><span style="font-weight:500; color:#64748b;">※追加ルールの別解は、基本との差を保ったまま連動します</span></div>
+              <div id="cfg-shapes-inputs" style="margin-top:8px;"></div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="ui-btn btn-blue" style="flex:1; font-size:12px; padding:8px 0;" onclick="BalancePanel.save()">設定を保存・反映</button>
+              <button class="ui-btn btn-gray" onclick="BalancePanel.reset()">初期値</button>
+            </div>
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid #e2e8f0;">
+              <button class="ui-btn" style="width:100%; background:#e11d48; color:#ffffff; padding:8px 0;" onclick="BalancePanel.restart()">${opts.restartLabel}</button>
+            </div>
+          </div>
+        </div>
+        <div class="toast hidden" id="toast-box"></div>
+      `);
+      renderLog();
+      refreshLabels();
+    },
+
+    populate,
+
+    save() {
+      fields.forEach(f => {
+        balanceConfig[f.id] = Math.max(0, Number(document.getElementById('cfg-input-' + f.id).value) || 0);
+      });
+      SHAPES.forEach(s => {
+        const val = Number(document.getElementById('cfg-pt-' + s.id).value);
+        if (val >= 1) balanceConfig.points[s.id] = val;
+      });
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(balanceConfig));
+      } catch (e) {
+        console.warn('Config save failed:', e);
+      }
+      apply();
+      showToast('⚙️ バランス設定を保存しました！');
+    },
+
+    reset() {
+      try {
+        localStorage.removeItem(storageKey);
+      } catch (e) {
+        console.warn('Config reset failed:', e);
+      }
+      fields.forEach(f => { balanceConfig[f.id] = f.def; });
+      SHAPES.forEach(s => { balanceConfig.points[s.id] = s.defaultPts; });
+      populate();
+      apply();
+      showToast('初期設定に戻しました');
+    },
+
+    restart() {
+      if (onRestart) onRestart();
+    }
+  };
+})();
+
+// ===== 試合のやり直しで古いタイマーを無効にする =====
+let gameGeneration = 0;
+
+function newGeneration() {
+  gameGeneration++;
+}
+
+function later(fn, ms) {
+  const gen = gameGeneration;
+  return setTimeout(() => { if (gen === gameGeneration) fn(); }, ms);
+}
+
+// ===== 画面フィット（960x640 を画面に合わせて拡大・縮小） =====
+function autoFit(id) {
+  const el = document.getElementById(id);
+  const fit = () => {
+    const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const scale = Math.min(vw / 960, (vh - 24) / 640);
+    el.style.transform = `translateX(-50%) scale(${scale})`;
+  };
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+  fit();
+}
+
+// ===== ゲームのルール（仕様書）表示 =====
+function openRulesModal(name) {
+  const f = document.getElementById('rules-frame');
+  f.srcdoc = (window.parent && window.parent !== window && window.parent.getSpec)
+    ? window.parent.getSpec(name)
+    : '<p style="padding:16px">仕様書を読み込めません。</p>';
+  document.getElementById('modal-rules').classList.remove('hidden');
+}
+
+function closeRulesModal() {
+  document.getElementById('modal-rules').classList.add('hidden');
+}
+
+
+
+/* ===== GEO CRAFT 本体 ===== */
+const HAND_MAX = 10;
+let G = null;
+
+function emptyC() {
+  return { line: 0, parallel: 0, perp: 0, equal: 0, angle: 0 };
+}
+
+function newDeck() {
+  const comp = { line: 26, equal: 16, parallel: 8, perp: 8, angle: 6 };
+  const a = [];
+  for (const k in comp) {
+    for (let i = 0; i < comp[k]; i++) a.push(k);
+  }
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function draw(side, n) {
+  for (let i = 0; i < n && side.deck.length > 0; i++) side.hand.push(side.deck.shift());
+}
+
+function mkBench() {
+  const b = { cards: emptyC(), shape: null, bonus: 0, born: null, joker: null };
+  snapshot(b);
+  return b;
+}
+
+function snapshot(b) {
+  b.snap = { cards: { ...b.cards }, shape: b.shape, bonus: b.bonus, born: b.born, joker: b.joker };
+}
+
+// 作業台の部品が図形として成立するか（完全一致）
+function evalCards(c, joker) {
+  const list = [];
+  SHAPES.forEach(s => {
+    s.recipes.forEach(r => {
+      if (sameReq(c, r.req)) list.push({ shape: s, recipe: r, pts: getRecipePts(s, r) });
+    });
+  });
+  if (list.length === 0) return null;
+  list.sort((a, b) => b.pts - a.pts);
+  const res = resolveBranch(list, joker);
+  return { cand: res.cand || res.branch[0], branch: res.branch };
+}
+
+function newGame() {
+  newGeneration();
+  clearLog();
+  ['modal-dup', 'modal-ref', 'modal-end'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  const n = Math.min(5, Math.max(3, balanceConfig.benches));
+  G = {
+    phase: 'player', turn: 1, sel: [], discarded: 0, placedN: 0,
+    p: { deck: newDeck(), hand: [], score: 0, done: [], benches: [] },
+    c: { deck: newDeck(), hand: [], score: 0, done: [] }
+  };
+  for (let i = 0; i < n; i++) G.p.benches.push(mkBench());
+  draw(G.p, 6);
+  draw(G.c, 6);
+  addLog('=== GEO CRAFT 開始（初期手札6枚・規定点' + balanceConfig.target + 'pt） ===');
+  startPlayerTurn();
+}
+
+function startPlayerTurn() {
+  G.phase = 'player';
+  G.sel = [];
+  G.discarded = 0;
+  G.placedN = 0;
+  draw(G.p, 2);
+  G.mustAct = G.p.hand.length >= HAND_MAX + 1;
+  G.p.benches.forEach(snapshot);
+  setBanner('あなたの番です：手札を作業台に置くか、1枚捨ててターン終了');
+  addLog('--- ターン' + G.turn + ' あなた ---');
+  render();
+}
+
+function setBanner(t) {
+  document.getElementById('banner').textContent = t;
+}
+
+function toggleSel(i) {
+  if (G.phase !== 'player') return;
+  const k = G.sel.indexOf(i);
+  if (k >= 0) G.sel.splice(k, 1); else G.sel.push(i);
+  render();
+}
+
+function placeSelected(bi) {
+  if (G.phase !== 'player') return;
+  const b = G.p.benches[bi];
+  if (G.sel.length === 0) { showToast('手札のカードを選んでください'); return; }
+  const nc = { ...b.cards };
+  G.sel.forEach(i => { nc[G.p.hand[i]]++; });
+  const r = evalCards(nc, null);
+  if (!r) { showToast('その組み合わせでは図形が成立しません'); return; }
+  const old = b.shape;
+  const n = r.cand;
+  if (old && n.pts < old.pts) { showToast('得点が下がる置き方はできません'); return; }
+  if (old && n.shape.id !== old.shape.id && G.p.done.some(d => d.id === n.shape.id)) {
+    document.getElementById('dup-msg').textContent =
+      '「' + n.shape.name + '」は確定済みのため、この進化はできません（カードは手札に残ります）。';
+    document.getElementById('modal-dup').classList.remove('hidden');
+    return;
+  }
+  let bonus = b.bonus;
+  let note = '';
+  if (old && b.born !== G.turn) {
+    if (n.shape.id !== old.shape.id) { bonus += balanceConfig.evolveBonus; note = '（進化+' + balanceConfig.evolveBonus + '）'; }
+    else if (n.pts > old.pts) { bonus += balanceConfig.enhBonus; note = '（強化+' + balanceConfig.enhBonus + '）'; }
+  }
+  G.sel.slice().sort((a, c) => c - a).forEach(i => G.p.hand.splice(i, 1));
+  G.placedN += G.sel.length;
+  G.sel = [];
+  b.cards = nc;
+  b.shape = n;
+  b.joker = n.recipe.joker;
+  b.bonus = bonus;
+  if (b.born === null) b.born = G.turn;
+  addLog('あなた: 作業台' + (bi + 1) + ' → ' + n.shape.name + '（' + n.pts + 'pt）' + note);
+  render();
+}
+
+function pickJoker(bi, j) {
+  const b = G.p.benches[bi];
+  const r = evalCards(b.cards, j);
+  if (!r) return;
+  b.joker = j;
+  b.shape = r.cand;
+  render();
+}
+
+function dismantle(bi) {
+  const b = G.p.benches[bi];
+  const s = b.snap;
+  let n = 0;
+  PART_KEYS.forEach(k => {
+    for (let i = 0; i < b.cards[k] - s.cards[k]; i++) { G.p.hand.push(k); n++; }
+  });
+  G.placedN -= n;
+  b.cards = { ...s.cards };
+  b.shape = s.shape;
+  b.bonus = s.bonus;
+  b.born = s.born;
+  b.joker = s.joker;
+  G.sel = [];
+  render();
+}
+
+function isDup(b) {
+  return !!b.shape && G.p.done.some(d => d.id === b.shape.shape.id);
+}
+
+function confirmBench(bi) {
+  const b = G.p.benches[bi];
+  if (!b.shape || isDup(b)) return;
+  const total = b.shape.pts + b.bonus;
+  G.p.score += total;
+  G.p.done.push({ id: b.shape.shape.id, name: b.shape.shape.name, pts: total });
+  addLog('あなた: ' + b.shape.shape.name + ' を確定 +' + total + 'pt（計' + G.p.score + 'pt）');
+  G.p.benches[bi] = mkBench();
+  render();
+  if (G.p.score >= balanceConfig.target) finish(true);
+}
+
+function discardSel() {
+  if (G.phase !== 'player' || G.discarded >= 1) return;
+  if (G.sel.length !== 1) { showToast('捨てる手札を1枚だけ選んでください'); return; }
+  const t = G.p.hand.splice(G.sel[0], 1)[0];
+  G.sel = [];
+  G.discarded++;
+  addLog('あなた: [' + PART_META[t].name + '] を捨てた（除外）');
+  render();
+}
+
+function canEnd() {
+  return G.phase === 'player' && (!G.mustAct || G.placedN > 0 || G.discarded > 0);
+}
+
+function endTurn() {
+  if (!canEnd()) return;
+  G.phase = 'cpu';
+  G.sel = [];
+  setBanner('CPUの番です…');
+  render();
+  later(cpuTurn, 700);
+}
+
+// 仮実装：引いて1枚捨てるだけ
+function cpuTurn() {
+  draw(G.c, 2);
+  const h = G.c.hand;
+  while (h.length > HAND_MAX - 1 || h.length > 0) {
+    let i = h.findIndex(t => t !== 'line');
+    if (i < 0) i = h.length - 1;
+    const t = h.splice(i, 1)[0];
+    addLog('CPU: [' + PART_META[t].name + '] を捨てた');
+    break;
+  }
+  setBanner('CPUは1枚捨ててターン終了しました');
+  render();
+  later(() => {
+    G.turn++;
+    startPlayerTurn();
+  }, 800);
+}
+
+function finish(win) {
+  G.phase = 'over';
+  document.getElementById('end-title').textContent = win ? '🏆 あなたの勝利！' : '💔 CPUの勝利';
+  document.getElementById('end-msg').textContent = 'あなた ' + G.p.score + 'pt ／ CPU ' + G.c.score + 'pt（規定点 ' + balanceConfig.target + 'pt）';
+  document.getElementById('modal-end').classList.remove('hidden');
+}
+
+function openRef() {
+  document.getElementById('ref-list').innerHTML = SHAPES.map(s => refBlockHtml(s, 'advanced', { group: true })).join('');
+  document.getElementById('modal-ref').classList.remove('hidden');
+}
+
+/* ===== 描画 ===== */
+function benchHtml(b, i) {
+  const chips = PART_KEYS.filter(k => b.cards[k] > 0).map(k => {
+    const lk = b.snap.cards[k];
+    const tp = b.cards[k] - lk;
+    let h = '';
+    if (lk) h += '<span class="part-cap cap-' + k + '">🔒' + PART_META[k].name + '<b>' + lk + '</b></span>';
+    if (tp) h += '<span class="part-cap cap-' + k + '">' + PART_META[k].name + '<b>' + tp + '</b></span>';
+    return h;
+  }).join('');
+  const dup = isDup(b);
+  const hasTemp = PART_KEYS.some(k => b.cards[k] > b.snap.cards[k]);
+  let body = '<span style="font-size:11.5px; color:#94a3b8; font-weight:700;">空き（手札を選んで「置く」）</span>';
+  if (b.shape) {
+    const bonusTxt = b.bonus > 0 ? ' ＋ボーナス' + b.bonus : '';
+    body = b.shape.shape.id ?
+      b.shape.recipe.svg +
+      '<div class="bench-info"><div class="nm">' + b.shape.shape.name + '</div>' +
+      '<div style="color:#0f766e;">' + b.shape.pts + 'pt' + bonusTxt + '</div>' +
+      (dup ? '<div style="color:#dc2626;">確定済みの図形のため確定不可</div>' : '') + '</div>' : '';
+  }
+  return '<div class="bench ' + (dup ? 'dup' : '') + '">' +
+    '<div class="bench-head">作業台' + (i + 1) + '</div>' +
+    '<div class="bench-chips">' + chips + '</div>' +
+    '<div class="bench-shape">' + body + '</div>' +
+    '<div id="jk-' + i + '" style="display:none; flex-wrap:wrap; gap:3px;"></div>' +
+    '<div class="bench-btns">' +
+    '<button class="ui-btn btn-gray" ' + (G.sel.length && G.phase === 'player' ? '' : 'disabled') + ' onclick="placeSelected(' + i + ')">置く</button>' +
+    '<button class="ui-btn btn-teal" ' + (b.shape && !dup && G.phase === 'player' ? '' : 'disabled') + ' onclick="confirmBench(' + i + ')">確定</button>' +
+    '<button class="ui-btn btn-gray" ' + (hasTemp && G.phase === 'player' ? '' : 'disabled') + ' onclick="dismantle(' + i + ')">解体</button>' +
+    '</div></div>';
+}
+
+function render() {
+  document.getElementById('ui-turn').textContent = G.turn;
+  document.getElementById('ui-p').textContent = G.p.score;
+  document.getElementById('ui-t').textContent = balanceConfig.target;
+  document.getElementById('ui-c').textContent = G.c.score;
+  document.getElementById('cpu-hand-num').textContent = G.c.hand.length;
+  document.getElementById('cpu-backs').innerHTML = G.c.hand.map(() => '<div class="card-back-mini"></div>').join('');
+  document.getElementById('cpu-done').innerHTML = G.c.done.map(d => '<span class="done-chip">' + d.name + ' ' + d.pts + '</span>').join('');
+
+  document.getElementById('bench-area').innerHTML = G.p.benches.map(benchHtml).join('');
+  G.p.benches.forEach((b, i) => {
+    const r = b.shape ? evalCards(b.cards, b.joker) : null;
+    renderJokerChoices(document.getElementById('jk-' + i), r && r.branch, b.joker, j => pickJoker(i, j));
+  });
+
+  document.getElementById('done-bar').innerHTML = '<span style="color:#475569;">確定済み図形（同じ図形は1回のみ）：</span>' +
+    (G.p.done.length ? G.p.done.map(d => '<span class="done-chip">' + d.name + ' ' + d.pts + 'pt</span>').join('') : '<span style="color:#94a3b8;">なし</span>');
+
+  document.getElementById('hand-box').innerHTML = G.p.hand.map((t, i) => {
+    const m = PART_META[t];
+    return '<button class="part-card ' + m.cardCls + ' playable ' + (G.sel.includes(i) ? 'sel' : '') + '" ' +
+      (G.phase === 'player' ? '' : 'disabled') + ' onclick="toggleSel(' + i + ')">' +
+      '<span class="name-badge nb-' + t + '">' + m.name + '</span>' + renderPartArt(t) +
+      '<span class="part-sub">' + m.sub + '</span></button>';
+  }).join('');
+
+  const need = (G.mustAct && G.placedN === 0 && G.discarded === 0) ? '（手札が11枚以上：1枚以上置くか、1枚捨ててください）' : '';
+  document.getElementById('hand-hint').textContent = 'あなたの手札 ' + G.p.hand.length + '/' + HAND_MAX + '　山札残り ' + G.p.deck.length + need;
+  document.getElementById('btn-end').disabled = !canEnd();
+  document.getElementById('btn-discard').disabled = G.phase !== 'player' || G.discarded >= 1;
+}
+
+BalancePanel.init({
+  storageKey: 'zukei_geocraft_config_v1',
+  intro: 'テストプレイ用に規定点・作業台数・ボーナス・各図形の点数を変更できます（ブラウザに自動保存）。',
+  fields: [
+    { id: 'target', cls: 'cfg-target', label: '規定点 (pt)', def: 50 },
+    { id: 'benches', cls: 'cfg-benches', label: '作業台の数 (3〜5／次の対局から反映)', def: 3 },
+    { id: 'evolveBonus', cls: 'cfg-evolve', label: '進化ボーナス (pt)', def: 2 },
+    { id: 'enhBonus', cls: 'cfg-enh', label: '強化ボーナス (pt)', def: 1 }
+  ],
+  restartLabel: '🔄 対局をリセット',
+  onRestart: () => newGame(),
+  onApply: () => render()
+});
+
+autoFit('stage');
+newGame();
+</script>
+</body>
+</html>
