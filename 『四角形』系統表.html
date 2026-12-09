@@ -357,11 +357,182 @@ const RT_ANGLE_ROW = {
   cells: RT_ANGLE_CELLS
 };
 
+/* ---------- 4. 等脚台形（定義・性質の3行） ---------- */
+const ISO_L = [['t', 1, 2, 1], ['t', 3, 0, 1]];
+const ISO_RT = [...PAR_BASE, ...ISO_L];
+const isoRect = (marks, cond) => X('進化', '性質', '長方形', 'rect', marks, cond);
+const isoPara = (marks, cond) => X('進化', '性質', '平行四辺形', 'para', marks, cond);
+const isoRhomb = (marks, cond) => X('進化', '性質', 'ひし形', 'rhombus', marks, cond);
+const isoSquare = (marks, cond) => X('進化', '性質', '正方形', 'square', marks, cond);
+const isoStrong = (marks, cond) => X('強化', '性質', '等脚台形', 'iso_trap', marks, cond);
+
+/* 垂直の4列（3〜6列目）は3行とも共通 */
+const ISO_V = [
+  isoRect([...ISO_RT, ['r', 0, 1, 3]], '1つの角が直角になり、長方形になる'),
+  isoRect([...ISO_RT, ['r', 0, 1, 3], ['r', 2, 1, 3]], '向かい合う2つの角が直角になる'),
+  isoRect([...ISO_RT, ['r', 0, 1, 3], ['r', 1, 0, 2]], '底辺の両端が直角になる'),
+  isoRect([...ISO_RT, ...RT3], '4つの角が直角になる')
+];
+
+const ISO_DEF_ROW = {
+  label: '等脚台形【定義】',
+  src: { line: 4, parallel: 1, equal: 1 },
+  cells: [
+    isoPara([...PAR22, ...ISO_L], '平行が増え、脚が平行で等しくなる'),
+    null,
+    ...ISO_V,
+    BR(
+      isoPara([...PAR_BASE25, ['t', 0, 1, 2], ['t', 3, 2, 2], ...ISO_L], '等しい対辺が平行である'),
+      isoStrong(ISOB, '等しい対辺が平行でない（同じ脚）')
+    ),
+    null,
+    isoPara([...ALL_PAR, ['t', 0, 1, 2], ['t', 3, 2, 2], ...ISO_L], '2組の対辺がそれぞれ等しい'),
+    isoRhomb([...PAR22, ...ALL_TICK1], '4つの辺が等しくなる'),
+    isoRhomb([...ALL_TICK1, ...PAR_BASE], '4つの辺がすべて等しい'),
+    isoPara([...ALL_PAR, ...ISO_L, ...DIA1], '1組の向かい合う角が等しい'),
+    BR(
+      isoStrong([...ISOB, ...ADJ1], '底辺の両端の角が等しい'),
+      isoRect([...ISO_RT, ['a', 0, 1, 3, 1], ['a', 3, 0, 2, 1]], '脚の両端の角が等しい（ともに直角）')
+    ),
+    isoPara([...ALL_PAR, ...ISO_L, ...DIA2], '2組の向かい合う角がそれぞれ等しい'),
+    BR(
+      isoStrong([...ISOB, ...ADJ2], '底辺の2組の隣角が等しい'),
+      isoRect([...ISO_RT, ['a', 0, 1, 3, 1], ['a', 3, 0, 2, 1], ['a', 1, 0, 2, 2], ['a', 2, 1, 3, 2]], '脚の2組の隣角が等しい')
+    )
+  ]
+};
+
+/* 角を含む性質の2行は、等号の列まで共通 */
+const ISO_ANG_BASE = [
+  isoRect([...ALL_PAR, ...ADJ1], '平行×1を加えると、底角が等しい平行四辺形（長方形）'),
+  null,
+  ...ISO_V,
+  BR(
+    isoRect([...PAR_BASE25, ['t', 0, 1, 1], ['t', 3, 2, 1], ...ADJ1], '等しい対辺が平行である'),
+    isoStrong([...ISOB, ...ADJ1], '等しい対辺が平行でない（同じ脚）')
+  ),
+  null,
+  isoRect([...ALL_PAR, ...OPP2, ...ADJ1], '2組の向かい合う辺がそれぞれ等しい'),
+  isoSquare([...PAR22, ...ALL_TICK1, ['r', 0, 1, 3]], '4つの辺が等しく、底角が等しい'),
+  isoSquare([...ALL_TICK1, ['r', 0, 1, 3], ...PAR_BASE], '4つの辺がすべて等しく、底角が等しい')
+];
+
+const ISO_ANG1_CELLS = [
+  ...ISO_ANG_BASE,
+  isoRect([...ALL_PAR, ...DIA1, ...ADJ1], '1組の向かい合う角が等しい'),
+  BR(
+    isoStrong([...ISOB, ...ADJ1], '底辺の両端の角が等しい（既存の条件）'),
+    isoRect([...ISO_RT, ['a', 0, 1, 3, 1], ['a', 3, 0, 2, 1]], '脚の両端の角が等しい（ともに直角）')
+  ),
+  null,
+  null
+];
+
+const ISO_ANG2_CELLS = [...ISO_ANG_BASE, null, null, null, null];
+
+const ISO_ANG1_ROW = {
+  label: '等脚台形【性質】',
+  src: { line: 4, parallel: 1, angle: 1 },
+  cells: ISO_ANG1_CELLS
+};
+
+const ISO_ANG2_ROW = {
+  label: '等脚台形【性質】',
+  src: { line: 4, parallel: 1, angle: 2 },
+  cells: ISO_ANG2_CELLS
+};
+
+/* ---------- 5. たこ形・直角たこ形 ---------- */
+const KT_R1 = [...KITEB, ['r', 1, 0, 2]];
+const KT_R2 = [...KITEB, ['r', 1, 0, 2], ['r', 3, 0, 2]];
+const SQ_ALL = [...ALL_RIGHT, ...ALL_TICK1];
+const SQ_PAR = [...SQ_ALL, ...PAR22];
+
+const ktRh = (cls, marks, cond) => X('進化', cls, 'ひし形', 'rhombus', marks, cond);
+const ktSq = (marks, cond) => X('進化', '性質', '正方形', 'square', marks, cond);
+const ktRtStrong = (cond) => X('強化', '性質', '直角たこ形', 'kite', KT_R2, cond);
+
+const KITE_ROW = {
+  label: 'たこ形【定義】',
+  src: { line: 4, equal: 2 },
+  cells: [
+    ktRh('性質', [...ALL_TICK1, ...PAR_BASE25], '平行な対辺が1組あるたこ形は、ひし形'),
+    ktRh('性質', [...ALL_TICK1, ...PAR22], '2組の対辺が平行なたこ形は、ひし形'),
+    X('進化', '定義', '直角たこ形', 'kite', KT_R1, '向かい合う1組の側角が直角'),
+    BR(
+      X('進化', '性質', '直角たこ形', 'kite', KT_R2, '向かい合う2つの側角が直角'),
+      ktSq(SQ_ALL, '向かい合う頂角が直角になり、正方形になる')
+    ),
+    ktSq(SQ_ALL, '隣り合う2つの角が直角（頂角を含むので3つ以上が直角）'),
+    ktSq(SQ_ALL, '4つの角が直角になる'),
+    ktRh('定義', ALL_TICK1, '向かい合う辺が等しくなり、4つの辺がすべて等しい'),
+    ktRh('定義', ALL_TICK1, '隣り合う辺が等しくなり、4つの辺がすべて等しい'),
+    ktRh('性質', ALL_TICK1, '2組の向かい合う辺が等しくなり、4辺が等しい'),
+    ktRh('性質', ALL_TICK1, '2組の隣り合う辺が等しくなり、4辺が等しい'),
+    ktRh('性質', ALL_TICK1, '4つの辺がすべて等しい'),
+    BR(
+      X('強化', '性質', 'たこ形', 'kite', [...KITEB, ['a', 1, 0, 2, 1], ['a', 3, 0, 2, 1]], '等しい向かい合う角が既存の側角'),
+      ktRh('性質', [...ALL_TICK1, ['a', 0, 1, 3, 1], ['a', 2, 1, 3, 1]], '向かい合う頂角が等しい')
+    ),
+    null,
+    ktRh('性質', [...ALL_TICK1, ...DIA2], '2組の向かい合う角がそれぞれ等しい'),
+    ktSq(SQ_ALL, '隣り合う2組の角が等しく、4つの角がすべて等しい')
+  ]
+};
+
+const RKITE_DEF_CELLS = [
+  ktSq(SQ_PAR, '平行があるたこ形はひし形になり、直角をもつので正方形'),
+  ktSq(SQ_PAR, '2組の対辺が平行なたこ形はひし形になり、正方形'),
+  BR(
+    ktRtStrong('追加する直角が既存の側角（直角たこ形のまま）'),
+    ktSq(SQ_ALL, '頂角が直角になり、正方形になる')
+  ),
+  BR(
+    ktRtStrong('追加する2つの対角が既存の側角'),
+    ktSq(SQ_ALL, '向かい合う頂角が直角になり、正方形になる')
+  ),
+  ktSq(SQ_ALL, '隣り合う2つの角が直角（頂角を含む）'),
+  ktSq(SQ_ALL, '4つの角が直角になる'),
+  ktSq(SQ_ALL, '向かい合う辺が等しくなり、4つの辺が等しい'),
+  ktSq(SQ_ALL, '隣り合う辺が等しくなり、4つの辺が等しい'),
+  ktSq(SQ_ALL, '2組の向かい合う辺がそれぞれ等しい'),
+  ktSq(SQ_ALL, '2組の隣り合う辺が等しくなり、4つの辺が等しい'),
+  ktSq(SQ_ALL, '4つの辺がすべて等しい'),
+  BR(
+    ktRtStrong('等しい向かい合う角が既存の側角'),
+    ktSq(SQ_ALL, '向かい合う頂角が等しく、ともに直角')
+  ),
+  ktSq(SQ_ALL, '隣り合う角が等しく、頂角が直角になる'),
+  ktSq(SQ_ALL, '2組の向かい合う角がそれぞれ等しい'),
+  ktSq(SQ_ALL, '2組の隣り合う角がそれぞれ等しい')
+];
+
+const RKITE_DEF_ROW = {
+  label: '直角たこ形【定義】',
+  src: { line: 4, perp: 1, equal: 2 },
+  cells: RKITE_DEF_CELLS
+};
+
+/* 性質の行は、両側角がすでに直角のため、垂直の列（3・4列目）は正方形のみ */
+const RKITE_PROP_CELLS = RKITE_DEF_CELLS.slice();
+RKITE_PROP_CELLS[2] = ktSq(SQ_ALL, '頂角が直角になり、正方形になる');
+RKITE_PROP_CELLS[3] = ktSq(SQ_ALL, '向かい合う頂角が直角になり、正方形になる');
+
+const RKITE_PROP_ROW = {
+  label: '直角たこ形【性質】',
+  src: { line: 4, perp: 2, equal: 2 },
+  cells: RKITE_PROP_CELLS
+};
+
 const UNIFIED_TABLES = [
   { title: '1. 四角形', rows: [QUAD_ROW] },
   { title: '2. 台形', rows: [TRAP_ROW] },
-  { title: '3. 直角台形（定義・性質の3行）', rows: [RT_DEF_ROW, RT_PROP2_ROW, RT_ANGLE_ROW] }
-];
+  { title: '3. 直角台形', rows: [RT_DEF_ROW, RT_PROP2_ROW, RT_ANGLE_ROW] },
+  { title: '4. 等脚台形', rows: [ISO_DEF_ROW, ISO_ANG1_ROW, ISO_ANG2_ROW] },
+  { title: '5. たこ形', rows: [KITE_ROW] },
+  { title: '6. 直角たこ形', rows: [RKITE_DEF_ROW, RKITE_PROP_ROW] }
+
+}];
 
 /* ============================================================
  * 描画
