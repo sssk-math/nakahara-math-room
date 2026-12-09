@@ -330,19 +330,25 @@ const RT_DEF_ROW = {
 
 const RT_PROP2_ROW = {
   label: '直角台形【性質】',
-  src: { line: 4, parallel: 2, perp: 2 },
+  src: { line: 4, parallel: 1, perp: 2 },
   cells: [
-    null, null,
-    rtRect(RT_FULL, '垂直×1を加えると、4つの角が直角になる'),
-    null, null, null, null,
-    X('進化', '性質', '正方形', 'square', RT_SQ, '隣り合う1組の辺が等しくなる'),
+    rtRect([...ALL_PAR, ['r', 0, 1, 3], ['r', 3, 0, 2]], '平行×1を加えると、直角をもつ平行四辺形になる'),
     null,
-    X('進化', '性質', '正方形', 'square', [...PAR22, ['r', 0, 1, 3], ...ALL_TICK1], '2組の隣り合う辺がそれぞれ等しくなる'),
-    X('進化', '性質', '正方形', 'square', [...PAR22, ['r', 0, 1, 3], ...ALL_TICK1], '3組の辺の等しさを加える'),
-    null, null, null, null
+    rtRect(RT_FULL, '3つ目の角が直角になり、長方形になる'),
+    rtRect(RT_FULL, '向かい合う2つの角が直角になる'),
+    rtRect(RT_FULL, '隣り合う2つの角が直角になる'),
+    null,
+    rtRect([...ALL_PAR, ['r', 0, 1, 3], ['r', 3, 0, 2], ...OPP1], '1組の向かい合う辺が等しい（平行である・でないのどちらでも長方形）'),
+    X('強化', '性質', '直角台形', 'right_trap', [...RTB, ['r', 3, 0, 2], ['t', 0, 1, 1], ['t', 3, 0, 1]], '隣り合う1組の辺が等しい（直角台形のまま）'),
+    rtRect([...ALL_PAR, ['r', 0, 1, 3], ['r', 3, 0, 2], ...OPP2], '2組の向かい合う辺がそれぞれ等しい'),
+    X('進化', '性質', '正方形', 'square', RT_SQ, '直角をつくる2辺と、その対角をつくる2辺がそれぞれ等しい'),
+    X('進化', '性質', '正方形', 'square', [...ALL_TICK1, ['r', 0, 1, 3], ['p', 0, 1, 0.2], ['p', 3, 2, 0.2]], '4つの辺がすべて等しく、直角をもつ'),
+    rtRect([...ALL_PAR, ['r', 0, 1, 3], ...DIA1], '1組の向かい合う角が等しい'),
+    rtRect([...ALL_PAR, ...ADJ1], '1組の隣り合う角が等しい'),
+    rtRect([...ALL_PAR, ...DIA2], '2組の向かい合う角がそれぞれ等しい'),
+    rtRect([...ALL_PAR, ...ADJ2], '2組の隣り合う角がそれぞれ等しい')
   ]
 };
-
 const RT_ANGLE_CELLS = RT_DEF_CELLS.slice();
 RT_ANGLE_CELLS[2] = rtRight('直角条件を重ねる（直角台形のまま）');
 RT_ANGLE_CELLS[4] = BR(
