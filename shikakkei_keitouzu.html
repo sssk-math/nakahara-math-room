@@ -288,7 +288,10 @@ const TRAP_ROW = {
       X('進化', '性質', '直角台形', 'right_trap', [...PAR_BASE, ['a', 0, 1, 3, 1], ['a', 3, 0, 2, 1]], '脚の両端の角が等しい（ともに直角）')
     ),
     X('進化', '性質', '平行四辺形', 'para', [...PAR_BASE25, ...DIA2], '2組の向かい合う角がそれぞれ等しい'),
-    X('進化', '性質', '等脚台形', 'iso_trap', [...PAR_BASE, ...ADJ2], '2組の隣り合う角がそれぞれ等しい')
+    BR(
+      X('進化', '性質', '等脚台形', 'iso_trap', [...PAR_BASE, ...ADJ2], '上底の2角と下底の2角がそれぞれ等しい（2組の隣り合う角）'),
+      X('進化', '性質', '長方形', 'rect', [...ALL_PAR, ['a', 0, 1, 3, 1], ['a', 1, 0, 2, 1], ['a', 2, 1, 3, 1]], '角を共有する2組が等しく、3つの角が等しくなる')
+    )
   ]
 };
 
@@ -598,11 +601,26 @@ const KITE_ANG_ROW = {
     ktA('性質', KT_SIDE, '2組の隣り合う辺が等しくなり、4辺が等しい'),
     null,
     ktA('性質', [...KT_SIDE, ['a', 0, 1, 3, 1], ['a', 2, 1, 3, 1]], '頂角も等しくなり、ひし形になる'),
-    X('強化', '性質', 'たこ形', 'kite', [...KITEB, ...KT_SIDE, ['a', 0, 1, 3, 1]], '頂角も側角と等しい（3つの角が等しい）'),
+    BR(
+      X('強化', '性質', 'たこ形', 'kite', [...KITEB, ...KT_SIDE, ['a', 0, 1, 3, 1]], '頂角も側角と等しい（3つの角が等しい）'),
+      ktSq(SQ_ALL, '2組の隣り合う角が等しく、4つの角がすべて等しい')
+    ),
     null,
     null
   ]
 };
+
+/* たこ形【性質】：頂角が直角／3つの角が等しい状態 → ほぼ正方形 */
+const ktSqRow = (src, nulls) => {
+  const conds = ['平行が増え、ひし形で直角をもつ', '2組の対辺が平行になる', '直角が増え、正方形になる', '向かい合う2つの角が直角になる', '隣り合う2つの角が直角になる', '4つの角が直角になる', '向かい合う辺が等しくなる', '隣り合う辺が等しくなる', '2組の向かい合う辺が等しくなる', '2組の隣り合う辺が等しくなる', '', '向かい合う角が等しくなり、4つの角が直角になる', '隣り合う角が等しくなり、4つの角が直角になる', '', ''];
+  return {
+    label: 'たこ形【性質】',
+    src,
+    cells: conds.map((c, i) => (nulls.includes(i) ? null : ktSq(SQ_ALL, c)))
+  };
+};
+const KITE_P_ROW = ktSqRow({ line: 4, perp: 1, equal: 2, angle: 1 }, [10, 13, 14]);
+const KITE_Q_ROW = ktSqRow({ line: 4, equal: 2, angle: 2 }, [10, 11, 12, 13, 14]);
 
 const RKITE_DEF_CELLS = [
   ktSq(SQ_PAR, '平行があるたこ形はひし形になり、直角をもつので正方形'),
@@ -657,6 +675,101 @@ const rtArt = (row) => {
 };
 const rkiteArt = (row) => ({ poly: 'kite', marks: row.src.perp >= 2 ? KT_R2 : KT_R1 });
 
+/* ---------- 7. 平行四辺形（18行） ---------- */
+/* 列の種類（COLUMNSと同じ並び） */
+const PARA_KIND = [
+  'par', 'par',
+  'perp', 'perp', 'perp', 'perp',
+  'eq', 'eqAdj', 'eq', 'eqAdj', 'eq',
+  'ang', 'angAdj', 'ang', 'angAdj'
+];
+
+const PARA_ADD = [
+  '平行条件が重なる',
+  '平行条件が重なる',
+  '1つの角が直角',
+  '向かい合う2つの角が直角',
+  '隣り合う2つの角が直角',
+  '4つの角が直角',
+  '1組の向かい合う辺が等しい',
+  '隣り合う辺が等しい',
+  '2組の向かい合う辺が等しい',
+  '2組の隣り合う辺が等しい',
+  '4つの辺がすべて等しい',
+  '1組の向かい合う角が等しい',
+  '隣り合う角が等しい',
+  '2組の向かい合う角が等しい',
+  '2組の隣り合う角が等しい'
+];
+
+const PARA_NAME = { para: '平行四辺形', rect: '長方形', rhombus: 'ひし形', square: '正方形' };
+
+function paraMarks(res, i) {
+  if (res === 'square') return SQ_ALL;
+  if (res === 'rhombus') return [...PAR22, ...ALL_TICK1];
+  if (res === 'rect') return [...ALL_PAR, ...(i === 12 || i === 14 ? ADJ1 : RT3)];
+  return [...ALL_PAR, ...({ 6: OPP1, 8: OPP2, 11: DIA1, 13: DIA2 }[i] || [])];
+}
+
+/* 判定：直角・隣り合う角相等 → 長方形／隣り合う辺相等・等号が計3以上 → ひし形／両方 → 正方形 */
+function paraCell(row, i) {
+  const kind = PARA_KIND[i];
+  const eq = (row.src.equal || 0) + (COLUMNS[i].add.equal || 0);
+  const rect = kind === 'perp' || kind === 'angAdj';
+  const rhomb = kind === 'eqAdj' || eq >= 3;
+  const res = rect && rhomb ? 'square' : rect ? 'rect' : rhomb ? 'rhombus' : 'para';
+  const name = PARA_NAME[res];
+  const same = res === 'para';
+  const isDef = row.isDef && (i === 5 || i === 10);
+  let cond = PARA_ADD[i];
+  if (rhomb && kind !== 'eqAdj' && i !== 10) cond += '（等号が3つそろう）';
+  cond += same ? `（${name}のまま）` : `：${name}になる`;
+  return X(same ? '強化' : '進化', isDef ? '定義' : '性質', name, res, paraMarks(res, i), cond);
+}
+
+function paraRow(cls, comp, extra) {
+  const row = {
+    label: `平行四辺形【${cls}】<br><small>${comp}</small>`,
+    src: { line: 4, ...extra },
+    isDef: comp === '定義'
+  };
+  row.cells = COLUMNS.map((c, i) => paraCell(row, i));
+  return row;
+}
+
+const paraArt = (row) => {
+  const s = row.src;
+  const m = [];
+  if (s.parallel >= 2) m.push(...ALL_PAR);
+  else if (s.parallel === 1) m.push(...PAR_BASE25);
+  if (s.equal === 1) m.push(...OPP1);
+  else if (s.equal >= 2) m.push(...OPP2);
+  if (s.angle === 1) m.push(...DIA1);
+  else if (s.angle >= 2) m.push(...DIA2);
+  return { poly: 'para', marks: m };
+};
+
+const PARA_ROWS = [
+  paraRow('定義', '定義', { parallel: 2 }),
+  paraRow('定理', '定理1（対辺相等）', { equal: 2 }),
+  paraRow('定理', '定理2（対角相等）', { angle: 2 }),
+  paraRow('定理', '定理3（平行で等しい1組の対辺）', { parallel: 1, equal: 1 }),
+  paraRow('性質', '定義＋等号×1', { parallel: 2, equal: 1 }),
+  paraRow('性質', '定理1＋平行×1', { parallel: 1, equal: 2 }),
+  paraRow('性質', '定理3＋角×1', { parallel: 1, equal: 1, angle: 1 }),
+  paraRow('性質', '定理2＋定理3（＝定理3＋角×2）', { parallel: 1, equal: 1, angle: 2 }),
+  paraRow('性質', '定義＋定理1', { parallel: 2, equal: 2 }),
+  paraRow('性質', '定義＋角×1', { parallel: 2, angle: 1 }),
+  paraRow('性質', '定義＋定理2', { parallel: 2, angle: 2 }),
+  paraRow('性質', '定理1＋角×1', { equal: 2, angle: 1 }),
+  paraRow('性質', '定理1＋定理2', { equal: 2, angle: 2 }),
+  paraRow('性質', '定理2＋等号×1', { equal: 1, angle: 2 }),
+  paraRow('性質', '定義＋等号×1＋角×1', { parallel: 2, equal: 1, angle: 1 }),
+  paraRow('性質', '定義＋定理2＋等号×1', { parallel: 2, equal: 1, angle: 2 }),
+  paraRow('性質', '定理1＋平行×1＋角×1', { parallel: 1, equal: 2, angle: 1 }),
+  paraRow('性質', '定理1＋定理2＋平行×1', { parallel: 1, equal: 2, angle: 2 })
+];
+
 const UNIFIED_TABLES = [
   { title: '1. 四角形', art: { poly: 'quad_other', marks: [] }, rows: [QUAD_ROW] },
   { title: '2. 台形', art: { poly: 'trap', marks: PAR_BASE }, rows: [TRAP_ROW] },
@@ -664,8 +777,9 @@ const UNIFIED_TABLES = [
     RT_DEF_ROW, RT_PROP2_ROW, RT_ANGLE_ROW, RT_V2E1_ROW, RT_V2A1_ROW, RT_V2A1E1_ROW
   ] },
   { title: '4. 等脚台形', art: { poly: 'iso_trap', marks: ISOB }, rows: [ISO_DEF_ROW, ISO_ANG1_ROW, ISO_ANG2_ROW, ISO_E1A1_ROW, ISO_E1A2_ROW] },
-  { title: '5. たこ形', art: { poly: 'kite', marks: KITEB }, rows: [KITE_ROW, KITE_ANG_ROW] },
-  { title: '6. 直角たこ形', art: rkiteArt, rows: [RKITE_DEF_ROW, RKITE_PROP_ROW] }
+  { title: '5. たこ形', art: { poly: 'kite', marks: KITEB }, rows: [KITE_ROW, KITE_ANG_ROW, KITE_P_ROW, KITE_Q_ROW] },
+  { title: '6. 直角たこ形', art: rkiteArt, rows: [RKITE_DEF_ROW, RKITE_PROP_ROW] },
+  { title: '7. 平行四辺形', art: paraArt, rows: PARA_ROWS }
 ];
 
 /* ============================================================
