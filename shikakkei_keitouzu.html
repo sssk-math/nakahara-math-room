@@ -447,11 +447,8 @@ const ISO_DEF_ROW = {
     isoPara([...PAR22, ...ISO_L], '平行が増え、脚が平行で等しくなる'),
     null,
     ...ISO_V,
-    BR(
-      isoPara([...PAR_BASE25, ['t', 0, 1, 2], ['t', 3, 2, 2], ...ISO_L], '等しい対辺が平行である'),
-      isoStrong(ISOB, '等しい対辺が平行でない（同じ脚）')
-    ),
-    null,
+    isoPara([...PAR_BASE25, ['t', 0, 1, 2], ['t', 3, 2, 2], ...ISO_L], '脚はすでに等しいので、等号は底辺につく（平行な1組の対辺が等しい）'),
+    isoStrong([...ISOB, ['t', 2, 3, 1]], '左右の脚と上底の3辺が等しい'),
     isoPara([...ALL_PAR, ['t', 0, 1, 2], ['t', 3, 2, 2], ...ISO_L], '2組の対辺がそれぞれ等しい'),
     isoRhomb([...PAR22, ...ALL_TICK1], '4つの辺が等しくなる'),
     isoRhomb([...ALL_TICK1, ...PAR_BASE], '4つの辺がすべて等しい'),
@@ -486,10 +483,7 @@ const ISO_ANG_BASE = [
 const ISO_ANG1_CELLS = [
   ...ISO_ANG_BASE,
   isoRect([...ALL_PAR, ...DIA1, ...ADJ1], '1組の向かい合う角が等しい'),
-  BR(
-    isoStrong([...ISOB, ...ADJ1], '底辺の両端の角が等しい（既存の条件）'),
-    isoRect([...ISO_RT, ['a', 0, 1, 3, 1], ['a', 3, 0, 2, 1]], '脚の両端の角が等しい（ともに直角）')
-  ),
+  isoRect([...ISO_RT, ['a', 0, 1, 3, 1], ['a', 3, 0, 2, 1]], '脚の両端の角が等しい（ともに直角）'),
   null,
   null
 ];
@@ -507,6 +501,39 @@ const ISO_ANG2_ROW = {
   src: { line: 4, parallel: 1, angle: 2 },
   cells: ISO_ANG2_CELLS
 };
+
+/* 平行×1、等号×1 に角を重ねた性質の2行（角×1：底辺の両端／角×2：上下2組の隣角） */
+const isoEARow = (angN) => {
+  const ang = angN === 1 ? ADJ1 : ADJ2;
+  const eq = [...ALL_PAR, ...OPP2, ...ang];
+  const v = (extra, cond) => isoRect([...ISO_RT, ...ang, ...extra], cond);
+  return {
+    label: '等脚台形【性質】',
+    src: { line: 4, parallel: 1, equal: 1, angle: angN },
+    cells: [
+      isoRect([...ALL_PAR, ...ISO_L, ...ang], '平行×1を加えると、底角が等しい平行四辺形（長方形）'),
+      null,
+      v([['r', 0, 1, 3]], '1つの角が直角になり、長方形になる'),
+      v([['r', 0, 1, 3], ['r', 2, 1, 3]], '向かい合う2つの角が直角になる'),
+      v([['r', 0, 1, 3], ['r', 1, 0, 2]], '底辺の両端が直角になる'),
+      v(RT3, '4つの角が直角になる'),
+      isoRect(eq, '脚はすでに等しいので、等号は底辺につき、長方形になる'),
+      isoStrong([...ISOB, ...ang, ['t', 2, 3, 1]], '左右の脚と上底の3辺が等しい'),
+      isoRect(eq, '2組の向かい合う辺がそれぞれ等しい'),
+      isoSquare([...PAR22, ...ALL_TICK1, ['r', 0, 1, 3]], '4つの辺が等しく、底角が等しい'),
+      isoSquare([...ALL_TICK1, ['r', 0, 1, 3], ...PAR_BASE], '4つの辺がすべて等しく、底角が等しい'),
+      angN === 1 ? isoRect([...ALL_PAR, ...DIA1, ...ADJ1], '1組の向かい合う角が等しい') : null,
+      angN === 1 ? BR(
+        isoStrong([...ISOB, ...ADJ2], '上底の両端の角が等しい'),
+        isoRect([...ISO_RT, ['a', 0, 1, 3, 1], ['a', 3, 0, 2, 1]], '脚の両端の角が等しい（ともに直角）')
+      ) : null,
+      null,
+      null
+    ]
+  };
+};
+const ISO_E1A1_ROW = isoEARow(1);
+const ISO_E1A2_ROW = isoEARow(2);
 
 /* ---------- 5. たこ形・直角たこ形 ---------- */
 const KT_R1 = [...KITEB, ['r', 1, 0, 2]];
@@ -608,7 +635,7 @@ const UNIFIED_TABLES = [
   { title: '3. 直角台形', art: rtArt, rows: [
     RT_DEF_ROW, RT_PROP2_ROW, RT_ANGLE_ROW, RT_V2E1_ROW, RT_V2A1_ROW, RT_V2A1E1_ROW
   ] },
-  { title: '4. 等脚台形', art: { poly: 'iso_trap', marks: ISOB }, rows: [ISO_DEF_ROW, ISO_ANG1_ROW, ISO_ANG2_ROW] },
+  { title: '4. 等脚台形', art: { poly: 'iso_trap', marks: ISOB }, rows: [ISO_DEF_ROW, ISO_ANG1_ROW, ISO_ANG2_ROW, ISO_E1A1_ROW, ISO_E1A2_ROW] },
   { title: '5. たこ形', art: { poly: 'kite', marks: KITEB }, rows: [KITE_ROW] },
   { title: '6. 直角たこ形', art: rkiteArt, rows: [RKITE_DEF_ROW, RKITE_PROP_ROW] }
 ];
