@@ -78,6 +78,27 @@
         .kiroku-card-row { font-size: 8px; }
         .kiroku-card-row-value { font-size: 9px; }
         .kiroku-challenge-btn { font-size: 9px; padding: 4px 8px; }
+       
+    }
+    .total-point-box {
+        width: 100%;
+        max-width: 720px;
+        margin: 0 auto 14px;
+        background-color: #ffffff;
+        border: 2px solid #1a73e8;
+        border-radius: 10px;
+        padding: 10px;
+        text-align: center;
+    }
+    .total-point-label {
+        font-size: 14px;
+        color: #666;
+        margin-bottom: 4px;
+    }
+    .total-point-value {
+        font-size: 28px;
+        font-weight: bold;
+        color: #1a73e8;
     }
 </style>
 </head>
@@ -85,7 +106,11 @@
 
     <h1>方程式シリーズ 記録一覧</h1>
 
-    <div class="kiroku-cards" id="kiroku-cards-wrap"></div>
+    <div class="total-point-box">
+        <div class="total-point-label">現在の取り組みポイント</div>
+        <div class="total-point-value" id="total-point-value">0P</div>
+    </div>
+   <div class="kiroku-cards" id="kiroku-cards-wrap"></div>
 
     <script>
         // 各アプリの設定(アプリ名・リンク先・保存キー)
@@ -147,43 +172,30 @@
             }
         }
 
-        function renderCards() {
-            const wrap = document.getElementById('kiroku-cards-wrap');
-            let html = '';
-
+        // 全アプリの★(値が2)の数を合計して1問1Pとする
+        // 配列形式でもグループ別のオブジェクト形式でも数えられるようにしている
+        function calcTotalPoint() {
+            let total = 0;
             APPS.forEach(app => {
-                const practice = readPracticeSummary(app.practiceKey, app.grouped);
-                const kentei = readKenteiSummary(app.kenteiKey);
-
-                const mondaiText = practice
-                    ? `★：${practice.perfectCount}問／☆：${practice.mistakeCount}問`
-                    : '--';
-                const bestTimeText = (kentei && kentei.bestTimeMs !== null)
-                    ? formatMs(kentei.bestTimeMs)
-                    : '--:--.-';
-                const streakText = kentei
-                    ? `最高：${kentei.maxStreak !== null ? kentei.maxStreak : 0}問`
-                    : '--';
-
-                html += `
-                    <div class="kiroku-card">
-                        <div class="kiroku-card-title">${app.name}</div>
-                        <div class="kiroku-card-row">
-                            <span>問題選択</span>
-                            <span class="kiroku-card-row-value">${mondaiText}</span>
-                        </div>
-                        <div class="kiroku-card-row">
-                            <span>検定ベストタイム</span>
-                            <span class="kiroku-card-row-value">${bestTimeText}</span>
-                        </div>
-                        <div class="kiroku-card-row">
-                            <span>検定連続正解</span>
-                            <span class="kiroku-card-row-value">${streakText}</span>
-                        </div>
-                        <a class="kiroku-challenge-btn" href="${app.url}">挑戦する</a>
-                    </div>`;
+                try {
+                    const raw = localStorage.getItem(app.practiceKey);
+                    if (!raw) return;
+                    const parsed = JSON.parse(raw);
+                    const arrays = Array.isArray(parsed)
+                        ? [parsed]
+                        : Object.values(parsed || {}).filter(v => Array.isArray(v));
+                    arrays.flat().forEach(s => { if (s === 2) total++; });
+                } catch (e) { /* 読み込み失敗時は0として扱う */ }
             });
+            return total;
+        }
 
+        function renderTotalPoint() {
+            document.getElementById('total-point-value').textContent = `${calcTotalPoint()}P`;
+        }
+
+        renderCards();
+        renderTotalPoint();
             wrap.innerHTML = html;
         }
 
