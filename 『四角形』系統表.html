@@ -68,6 +68,7 @@
     font-size: 12px;
   }
   td { width: 215px; padding: 6px; }
+  td.origin svg { width: 84px; height: 54px; display: block; margin: 0 auto 4px; }
   .card {
     border: 1px solid #dbe5e8;
     border-radius: 8px;
@@ -229,6 +230,9 @@ const COLUMNS = [
   { t: '角×2（隣角）', add: { angle: 2 } }
 ];
 
+/* 重ね付けの上限（部品の合計がこれを超える列は斜線） */
+const STACK_LIMITS = { parallel: 2, perp: 4, equal: 4, angle: 2 };
+
 /* カード：kind=進化/強化、cls=到達役の分類（定義/定理/性質） */
 const X = (kind, cls, name, poly, marks, cond) => ({ kind, cls, name, poly, marks, cond });
 const BR = (...cards) => ({ branch: cards });
@@ -303,10 +307,7 @@ const RT_DEF_CELLS = [
     rtRect([...ALL_PAR, ['r', 0, 1, 3], ['r', 1, 0, 2]], '底辺側の角も直角になる')
   ),
   rtRect(RT_FULL, '向かい合う2つの角が直角になる'),
-  BR(
-    rtRight('追加する隣角が既存の脚の両端の直角'),
-    rtRect(RT_FULL, '別の隣角が直角になる')
-  ),
+  rtRect(RT_FULL, '隣り合う2つの角が直角になり、直角が3つ以上になる'),
   rtRect(RT_FULL, '4つの角が直角になる'),
   rtRect([...ALL_PAR, ['r', 0, 1, 3], ...OPP1], '等しい対辺が平行である・でないのどちらでも長方形'),
   null,
@@ -349,13 +350,12 @@ const RT_PROP2_ROW = {
     rtRect([...ALL_PAR, ...ADJ2], '2組の隣り合う角がそれぞれ等しい')
   ]
 };
+
+const RT_UPPER = [['a', 3, 0, 2, 1], ['a', 2, 1, 3, 1]];
 const RT_ANGLE_CELLS = RT_DEF_CELLS.slice();
 RT_ANGLE_CELLS[2] = rtRight('直角条件を重ねる（直角台形のまま）');
-RT_ANGLE_CELLS[4] = BR(
-  rtRight('等しい隣角が脚の両端'),
-  rtRect(RT_FULL, '等しい隣角が底辺の両端')
-);
-RT_ANGLE_CELLS[12] = null;
+RT_ANGLE_CELLS[4] = rtRect(RT_FULL, '隣り合う2つの角が直角になり、直角が3つ以上になる');
+RT_ANGLE_CELLS[12] = rtRect([...ALL_PAR, ['r', 0, 1, 3], ...ADJ1, ...RT_UPPER], '下側の角が等しく、左下が直角なので、下側のもう1つの角も直角になり、長方形になる');
 
 const RT_ANGLE_ROW = {
   label: '直角台形【性質】',
@@ -363,24 +363,9 @@ const RT_ANGLE_ROW = {
   cells: RT_ANGLE_CELLS
 };
 
-/* ---------- 3-追加. 直角台形（強化で生まれた4行） ---------- */
+/* ---------- 3-追加. 直角台形（強化で生まれた行） ---------- */
 const rtSq = (cond) => X('進化', '性質', '正方形', 'square', RT_SQ, cond);
 const rtRightEq = (cond) => X('強化', '性質', '直角台形', 'right_trap', [...RTB, ['r', 3, 0, 2], ['t', 0, 1, 1], ['t', 3, 0, 1]], cond);
-
-/* 平行×1、垂直×3（垂直の列以外は「平行×1、垂直×2」と同じ判定） */
-const RT_V3_ROW = {
-  label: '直角台形【性質】',
-  src: { line: 4, parallel: 1, perp: 3 },
-  cells: [
-    RT_PROP2_ROW.cells[0],
-    null,
-    rtRect(RT_FULL, '4つ目の角が直角になる'),
-    null,
-    null,
-    null,
-    ...RT_PROP2_ROW.cells.slice(6)
-  ]
-};
 
 /* 平行×1、垂直×2、等号×1（長方形になると必ず正方形） */
 const RT_V2E1_ROW = {
@@ -394,10 +379,7 @@ const RT_V2E1_ROW = {
     rtSq('隣り合う2つの角が直角になり、正方形になる'),
     null,
     rtSq('1組の向かい合う辺が等しくなり、正方形になる'),
-    BR(
-      rtRightEq('同じ組の隣辺が等しい（直角台形のまま）'),
-      rtSq('別の組の隣辺が等しくなり、正方形になる')
-    ),
+    rtSq('2枚目の等号で、長方形・正方形になる'),
     rtSq('2組の向かい合う辺がそれぞれ等しくなる'),
     rtSq('2組の隣り合う辺がそれぞれ等しくなる'),
     rtSq('4つの辺がすべて等しくなる'),
@@ -415,42 +397,19 @@ const RT_V2A1_ROW = {
   cells: RT_PROP2_ROW.cells.slice()
 };
 
-/* 平行×1、垂直×3、角×1（垂直の列は4つ目の角のみ） */
-const RT_V3A1_ROW = {
-  label: '直角台形【性質】',
-  src: { line: 4, parallel: 1, perp: 3, angle: 1 },
-  cells: RT_V3_ROW.cells.slice()
-};
-
-/* ---------- 3-追加2. 直角台形（等号の強化で生まれた7行） ---------- */
-const RT_VC2 = [
-  rtSq('3つ目の角が直角になり、正方形になる'),
-  rtSq('向かい合う2つの角が直角になり、正方形になる'),
-  rtSq('隣り合う2つの角が直角になり、正方形になる'),
-  null
-];
-const RT_VC3 = [
-  rtSq('4つ目の角が直角になり、正方形になる'),
-  null,
-  null,
-  null
-];
-
-/* again=true：同じ組の隣辺を重ねる【強化】が残る／false：正方形のみ */
-const rtEqRow = (src, vCols, again) => ({
+/* ---------- 3-追加2. 直角台形（等号の強化の連鎖で生まれた行） ---------- */
+const rtEqRow = (src) => ({
   label: '直角台形【性質】',
   src,
   cells: [
     rtSq('平行×1を加えると、正方形になる'),
     null,
-    ...vCols,
+    rtSq('もう1つの角が直角になり、正方形になる'),
+    rtSq('向かい合う2つの角が直角になり、正方形になる'),
+    rtSq('隣り合う2つの角が直角になり、正方形になる'),
+    rtSq('3つの角が直角になり、正方形になる'),
     rtSq('1組の向かい合う辺が等しくなり、正方形になる'),
-    again
-      ? BR(
-          rtRightEq('同じ組の隣辺が等しい（直角台形のまま）'),
-          rtSq('別の組の隣辺が等しくなり、正方形になる')
-        )
-      : rtSq('別の組の隣辺が等しくなり、正方形になる'),
+    rtSq('2枚目の等号で、長方形・正方形になる'),
     rtSq('2組の向かい合う辺がそれぞれ等しくなる'),
     rtSq('2組の隣り合う辺がそれぞれ等しくなる'),
     rtSq('4つの辺がすべて等しくなる'),
@@ -461,13 +420,8 @@ const rtEqRow = (src, vCols, again) => ({
   ]
 });
 
-const RT_V3E1_ROW = rtEqRow({ line: 4, parallel: 1, perp: 3, equal: 1 }, RT_VC3, true);
-const RT_V2E2_ROW = rtEqRow({ line: 4, parallel: 1, perp: 2, equal: 2 }, RT_VC2, false);
-const RT_V2A1E1_ROW = rtEqRow({ line: 4, parallel: 1, perp: 2, angle: 1, equal: 1 }, RT_VC2, true);
-const RT_V3A1E1_ROW = rtEqRow({ line: 4, parallel: 1, perp: 3, angle: 1, equal: 1 }, RT_VC3, true);
-const RT_V3E2_ROW = rtEqRow({ line: 4, parallel: 1, perp: 3, equal: 2 }, RT_VC3, false);
-const RT_V2A1E2_ROW = rtEqRow({ line: 4, parallel: 1, perp: 2, angle: 1, equal: 2 }, RT_VC2, false);
-const RT_V3A1E2_ROW = rtEqRow({ line: 4, parallel: 1, perp: 3, angle: 1, equal: 2 }, RT_VC3, false);
+/* 平行×1、垂直×2、角×1、等号×1（等号の2枚目からは進化するため、ここまで） */
+const RT_V2A1E1_ROW = rtEqRow({ line: 4, parallel: 1, perp: 2, angle: 1, equal: 1 });
 
 /* ---------- 4. 等脚台形（定義・性質の3行） ---------- */
 const ISO_L = [['t', 1, 2, 1], ['t', 3, 0, 1]];
@@ -636,15 +590,28 @@ const RKITE_PROP_ROW = {
   cells: RKITE_PROP_CELLS
 };
 
+/* 見出し（左端の列）に出す図形 */
+const rtArt = (row) => {
+  const s = row.src;
+  const m = [...RTB];
+  if (s.perp >= 2) m.push(['r', 3, 0, 2]);
+  if (s.perp >= 3) m.push(['r', 1, 0, 2]);
+  if (s.equal >= 1) m.push(['t', 0, 1, 1], ['t', 3, 0, 1]);
+  if (s.angle >= 1) m.push(...RT_UPPER);
+  return { poly: 'right_trap', marks: m };
+};
+const rkiteArt = (row) => ({ poly: 'kite', marks: row.src.perp >= 2 ? KT_R2 : KT_R1 });
+
 const UNIFIED_TABLES = [
-  { title: '1. 四角形', rows: [QUAD_ROW] },
-  { title: '2. 台形', rows: [TRAP_ROW] },
-  { title: '3. 直角台形', rows: [
-    RT_DEF_ROW, RT_PROP2_ROW, RT_ANGLE_ROW, RT_V3_ROW, RT_V2E1_ROW, RT_V2A1_ROW, RT_V3A1_ROW,
-    RT_V3E1_ROW, RT_V2E2_ROW, RT_V2A1E1_ROW, RT_V3A1E1_ROW, RT_V3E2_ROW, RT_V2A1E2_ROW, RT_V3A1E2_ROW
+  { title: '1. 四角形', art: { poly: 'quad_other', marks: [] }, rows: [QUAD_ROW] },
+  { title: '2. 台形', art: { poly: 'trap', marks: PAR_BASE }, rows: [TRAP_ROW] },
+  { title: '3. 直角台形', art: rtArt, rows: [
+    RT_DEF_ROW, RT_PROP2_ROW, RT_ANGLE_ROW, RT_V2E1_ROW, RT_V2A1_ROW, RT_V2A1E1_ROW
   ] },
-  { title: '4. たこ形', rows: [KITE_ROW] },
-  { title: '5. 直角たこ形', rows: [RKITE_DEF_ROW, RKITE_PROP_ROW] }];
+  { title: '4. 等脚台形', art: { poly: 'iso_trap', marks: ISOB }, rows: [ISO_DEF_ROW, ISO_ANG1_ROW, ISO_ANG2_ROW] },
+  { title: '5. たこ形', art: { poly: 'kite', marks: KITEB }, rows: [KITE_ROW] },
+  { title: '6. 直角たこ形', art: rkiteArt, rows: [RKITE_DEF_ROW, RKITE_PROP_ROW] }
+];
 
 /* ============================================================
  * 描画
@@ -675,6 +642,7 @@ function renderCard(x, parts) {
 function renderCell(cell, row, col) {
   if (!cell) return '<div class="slash"></div>';
   const parts = sumCards(row.src, col.add);
+  if (CARD_ORDER.some(k => STACK_LIMITS[k] && parts[k] > STACK_LIMITS[k])) return '<div class="slash"></div>';
   const list = cell.branch || [cell];
   return list.map(x => renderCard(x, parts)).join('');
 }
@@ -683,7 +651,9 @@ function renderTable(t) {
   const head = COLUMNS.map(c => `<th>${c.t}</th>`).join('');
   const body = t.rows.map(row => {
     const tds = COLUMNS.map((col, i) => `<td>${renderCell(row.cells[i], row, col)}</td>`).join('');
-    return `<tr><td class="origin"><strong>${row.label}</strong><br>${formatCards(row.src)}</td>${tds}</tr>`;
+    const art = typeof t.art === 'function' ? t.art(row) : t.art;
+    const fig = art ? renderDiagramArt(art.poly, art.marks) : '';
+    return `<tr><td class="origin">${fig}<strong>${row.label}</strong><br>${formatCards(row.src)}</td>${tds}</tr>`;
   }).join('');
   return `<h2>${t.title}</h2><div class="table-wrap"><table>
     <thead><tr><th class="origin">進化元</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
