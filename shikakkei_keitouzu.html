@@ -573,6 +573,37 @@ const KITE_ROW = {
   ]
 };
 
+/* たこ形【性質】等号×2、角×1（側角が等しい） */
+const KT_SIDE = [['a', 1, 0, 2, 1], ['a', 3, 0, 2, 1]];
+const ktA = (cls, marks, cond) => ktRh(cls, [...ALL_TICK1, ...marks], cond);
+const KITE_ANG_ROW = {
+  label: 'たこ形【性質】',
+  src: { line: 4, equal: 2, angle: 1 },
+  cells: [
+    ktA('性質', PAR_BASE25, '平行な対辺が1組あるたこ形は、ひし形'),
+    ktA('性質', PAR22, '2組の対辺が平行なたこ形は、ひし形'),
+    BR(
+      X('進化', '性質', '直角たこ形', 'kite', KT_R2, '側角が等しいので、両方の側角が直角になる'),
+      X('強化', '性質', 'たこ形', 'kite', [...KITEB, ...KT_SIDE, ['r', 0, 1, 3]], '頂角が直角（たこ形のまま）')
+    ),
+    BR(
+      X('進化', '性質', '直角たこ形', 'kite', KT_R2, '向かい合う2つの側角が直角になる'),
+      ktSq(SQ_ALL, '向かい合う頂角が直角になり、正方形になる')
+    ),
+    ktSq(SQ_ALL, '隣り合う2つの角が直角（頂角を含む）'),
+    ktSq(SQ_ALL, '4つの角が直角になる'),
+    ktA('性質', KT_SIDE, '向かい合う辺が等しくなり、4つの辺がすべて等しい'),
+    ktA('性質', KT_SIDE, '隣り合う辺が等しくなり、4つの辺がすべて等しい'),
+    ktA('性質', KT_SIDE, '2組の向かい合う辺が等しくなり、4辺が等しい'),
+    ktA('性質', KT_SIDE, '2組の隣り合う辺が等しくなり、4辺が等しい'),
+    null,
+    ktA('性質', [...KT_SIDE, ['a', 0, 1, 3, 1], ['a', 2, 1, 3, 1]], '頂角も等しくなり、ひし形になる'),
+    X('強化', '性質', 'たこ形', 'kite', [...KITEB, ...KT_SIDE, ['a', 0, 1, 3, 1]], '頂角も側角と等しい（3つの角が等しい）'),
+    null,
+    null
+  ]
+};
+
 const RKITE_DEF_CELLS = [
   ktSq(SQ_PAR, '平行があるたこ形はひし形になり、直角をもつので正方形'),
   ktSq(SQ_PAR, '2組の対辺が平行なたこ形はひし形になり、正方形'),
@@ -591,10 +622,7 @@ const RKITE_DEF_CELLS = [
   ktSq(SQ_ALL, '2組の向かい合う辺がそれぞれ等しい'),
   ktSq(SQ_ALL, '2組の隣り合う辺が等しくなり、4つの辺が等しい'),
   ktSq(SQ_ALL, '4つの辺がすべて等しい'),
-  BR(
-    ktRtStrong('等しい向かい合う角が既存の側角'),
-    ktSq(SQ_ALL, '向かい合う頂角が等しく、ともに直角')
-  ),
+  ktSq(SQ_ALL, '向かい合う頂角が等しく、ともに直角'),
   ktSq(SQ_ALL, '隣り合う角が等しく、頂角が直角になる'),
   ktSq(SQ_ALL, '2組の向かい合う角がそれぞれ等しい'),
   ktSq(SQ_ALL, '2組の隣り合う角がそれぞれ等しい')
@@ -636,7 +664,7 @@ const UNIFIED_TABLES = [
     RT_DEF_ROW, RT_PROP2_ROW, RT_ANGLE_ROW, RT_V2E1_ROW, RT_V2A1_ROW, RT_V2A1E1_ROW
   ] },
   { title: '4. 等脚台形', art: { poly: 'iso_trap', marks: ISOB }, rows: [ISO_DEF_ROW, ISO_ANG1_ROW, ISO_ANG2_ROW, ISO_E1A1_ROW, ISO_E1A2_ROW] },
-  { title: '5. たこ形', art: { poly: 'kite', marks: KITEB }, rows: [KITE_ROW] },
+  { title: '5. たこ形', art: { poly: 'kite', marks: KITEB }, rows: [KITE_ROW, KITE_ANG_ROW] },
   { title: '6. 直角たこ形', art: rkiteArt, rows: [RKITE_DEF_ROW, RKITE_PROP_ROW] }
 ];
 
