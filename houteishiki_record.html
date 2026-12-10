@@ -172,7 +172,47 @@
             }
         }
 
-        // 全アプリの★(値が2)の数を合計して1問1Pとする
+        function renderCards() {
+            const wrap = document.getElementById('kiroku-cards-wrap');
+            let html = '';
+
+            APPS.forEach(app => {
+                const practice = readPracticeSummary(app.practiceKey, app.grouped);
+                const kentei = readKenteiSummary(app.kenteiKey);
+
+                const mondaiText = practice
+                    ? `★：${practice.perfectCount}問／☆：${practice.mistakeCount}問`
+                    : '--';
+                const bestTimeText = (kentei && kentei.bestTimeMs !== null)
+                    ? formatMs(kentei.bestTimeMs)
+                    : '--:--.-';
+                const streakText = kentei
+                    ? `最高：${kentei.maxStreak !== null ? kentei.maxStreak : 0}問`
+                    : '--';
+
+                html += `
+                    <div class="kiroku-card">
+                        <div class="kiroku-card-title">${app.name}</div>
+                        <div class="kiroku-card-row">
+                            <span>問題選択</span>
+                            <span class="kiroku-card-row-value">${mondaiText}</span>
+                        </div>
+                        <div class="kiroku-card-row">
+                            <span>検定ベストタイム</span>
+                            <span class="kiroku-card-row-value">${bestTimeText}</span>
+                        </div>
+                        <div class="kiroku-card-row">
+                            <span>検定連続正解</span>
+                            <span class="kiroku-card-row-value">${streakText}</span>
+                        </div>
+                        <a class="kiroku-challenge-btn" href="${app.url}">挑戦する</a>
+                    </div>`;
+            });
+
+            wrap.innerHTML = html;
+        }
+
+       // 全アプリの★(値が2)の数を合計して1問1Pとする
         // 配列形式でもグループ別のオブジェクト形式でも数えられるようにしている
         function calcTotalPoint() {
             let total = 0;
