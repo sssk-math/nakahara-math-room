@@ -393,13 +393,6 @@ const RT_V2E1_ROW = {
   ]
 };
 
-/* 平行×1、垂直×2、角×1（「平行×1、垂直×2」と同じ判定） */
-const RT_V2A1_ROW = {
-  label: '直角台形【性質】',
-  src: { line: 4, parallel: 1, perp: 2, angle: 1 },
-  cells: RT_PROP2_ROW.cells.slice()
-};
-
 /* ---------- 3-追加2. 直角台形（等号の強化の連鎖で生まれた行） ---------- */
 const rtEqRow = (src) => ({
   label: '直角台形【性質】',
@@ -422,9 +415,6 @@ const rtEqRow = (src) => ({
     rtSq('2組の隣り合う角がそれぞれ等しくなる')
   ]
 });
-
-/* 平行×1、垂直×2、角×1、等号×1（等号の2枚目からは進化するため、ここまで） */
-const RT_V2A1E1_ROW = rtEqRow({ line: 4, parallel: 1, perp: 2, angle: 1, equal: 1 });
 
 /* ---------- 4. 等脚台形（定義・性質の3行） ---------- */
 const ISO_L = [['t', 1, 2, 1], ['t', 3, 0, 1]];
@@ -491,18 +481,10 @@ const ISO_ANG1_CELLS = [
   null
 ];
 
-const ISO_ANG2_CELLS = [...ISO_ANG_BASE, null, null, null, null];
-
 const ISO_ANG1_ROW = {
   label: '等脚台形【性質】',
   src: { line: 4, parallel: 1, angle: 1 },
   cells: ISO_ANG1_CELLS
-};
-
-const ISO_ANG2_ROW = {
-  label: '等脚台形【性質】',
-  src: { line: 4, parallel: 1, angle: 2 },
-  cells: ISO_ANG2_CELLS
 };
 
 /* 平行×1、等号×1 に角を重ねた性質の2行（角×1：底辺の両端／角×2：上下2組の隣角） */
@@ -675,7 +657,7 @@ const rtArt = (row) => {
 };
 const rkiteArt = (row) => ({ poly: 'kite', marks: row.src.perp >= 2 ? KT_R2 : KT_R1 });
 
-/* ---------- 7. 平行四辺形（18行） ---------- */
+/* ---------- 7. 平行四辺形（19行） ---------- */
 /* 列の種類（COLUMNSと同じ並び） */
 const PARA_KIND = [
   'par', 'par',
@@ -754,6 +736,7 @@ const PARA_ROWS = [
   paraRow('定理', '定理1（対辺相等）', { equal: 2 }),
   paraRow('定理', '定理2（対角相等）', { angle: 2 }),
   paraRow('定理', '定理3（平行で等しい1組の対辺）', { parallel: 1, equal: 1 }),
+  paraRow('定理', '定理4（平行×1＋角×1）', { parallel: 1, angle: 1 }),
   paraRow('性質', '定義＋等号×1', { parallel: 2, equal: 1 }),
   paraRow('性質', '定理1＋平行×1', { parallel: 1, equal: 2 }),
   paraRow('性質', '定理3＋角×1', { parallel: 1, equal: 1, angle: 1 }),
@@ -770,14 +753,35 @@ const PARA_ROWS = [
   paraRow('性質', '定理1＋定理2＋平行×1', { parallel: 1, equal: 2, angle: 2 })
 ];
 
+/* 性質の行の見出しに、どの条件を重ねたかを追記（clsを渡すと【性質】を差し替え） */
+function noteRow(row, text, cls) {
+  if (cls) {
+    row.label = row.label.replace('【性質】', `【${cls}】`);
+    row.cells.forEach(c => (c ? (c.branch || [c]) : []).forEach(x => { if (x.cls === '性質') x.cls = cls; }));
+  }
+  if (text) row.label += `<br><small>${text}</small>`;
+  return row;
+}
+noteRow(RT_PROP2_ROW, '定義+垂直×1');
+noteRow(RT_ANGLE_ROW, '定義+角×1');
+noteRow(RT_V2E1_ROW, '定義+垂直×1+等号×1');
+noteRow(ISO_ANG1_ROW, '', '定理');
+noteRow(ISO_E1A1_ROW, '定義+角×1');
+noteRow(ISO_E1A2_ROW, '定義+角×2');
+noteRow(KITE_ANG_ROW, '定義+角×1');
+noteRow(KITE_Q_ROW, '定義+角×2');
+noteRow(KITE_P_ROW, '定義+垂直×1+角×1');
+noteRow(RKITE_PROP_ROW, '定義+垂直×1');
+
 const UNIFIED_TABLES = [
   { title: '1. 四角形', art: { poly: 'quad_other', marks: [] }, rows: [QUAD_ROW] },
   { title: '2. 台形', art: { poly: 'trap', marks: PAR_BASE }, rows: [TRAP_ROW] },
   { title: '3. 直角台形', art: rtArt, rows: [
-    RT_DEF_ROW, RT_PROP2_ROW, RT_ANGLE_ROW, RT_V2E1_ROW, RT_V2A1_ROW, RT_V2A1E1_ROW
+    RT_DEF_ROW, RT_PROP2_ROW, RT_ANGLE_ROW, RT_V2E1_ROW
   ] },
-  { title: '4. 等脚台形', art: { poly: 'iso_trap', marks: ISOB }, rows: [ISO_DEF_ROW, ISO_ANG1_ROW, ISO_ANG2_ROW, ISO_E1A1_ROW, ISO_E1A2_ROW] },
-  { title: '5. たこ形', art: { poly: 'kite', marks: KITEB }, rows: [KITE_ROW, KITE_ANG_ROW, KITE_P_ROW, KITE_Q_ROW] },
+  // 「定理2＋平行×1」（parallel:1, angle:2）は長方形への進化条件として誤りのため除外。
+  { title: '4. 等脚台形', art: { poly: 'iso_trap', marks: ISOB }, rows: [ISO_DEF_ROW, ISO_ANG1_ROW, ISO_E1A1_ROW, ISO_E1A2_ROW] },
+  { title: '5. たこ形', art: { poly: 'kite', marks: KITEB }, rows: [KITE_ROW, KITE_ANG_ROW, KITE_Q_ROW, KITE_P_ROW] },
   { title: '6. 直角たこ形', art: rkiteArt, rows: [RKITE_DEF_ROW, RKITE_PROP_ROW] },
   { title: '7. 平行四辺形', art: paraArt, rows: PARA_ROWS }
 ];
