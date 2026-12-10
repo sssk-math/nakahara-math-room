@@ -78,7 +78,6 @@
         .kiroku-card-row { font-size: 8px; }
         .kiroku-card-row-value { font-size: 9px; }
         .kiroku-challenge-btn { font-size: 9px; padding: 4px 8px; }
-       
     }
     .total-point-box {
         width: 100%;
@@ -212,7 +211,7 @@
             wrap.innerHTML = html;
         }
 
-       // 全アプリの★(値が2)の数を合計して1問1Pとする
+        // 全アプリの★(値が2)の数を合計して1問1Pとする
         // 配列形式でもグループ別のオブジェクト形式でも数えられるようにしている
         function calcTotalPoint() {
             let total = 0;
@@ -236,10 +235,6 @@
 
         renderCards();
         renderTotalPoint();
-            wrap.innerHTML = html;
-        }
-
-        renderCards();
     </script>
 
 </body>
