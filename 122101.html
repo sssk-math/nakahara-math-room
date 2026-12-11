@@ -2401,6 +2401,40 @@
             }
         }
 
+        /* --- 物理キーボード入力を画面テンキーと同じ処理に通す関数 --- */
+        function handleEditorKeydown(e) {
+            if (!gameStarted || isCompleted) return;
+
+            const key = e.key;
+
+            // Enterで判定（判定ボタンが有効な場合のみ）
+            if (key === 'Enter') {
+                e.preventDefault();
+                if (actionBtn && !actionBtn.disabled) handleAction();
+                return;
+            }
+
+            // Backspaceは画面テンキーと同じ削除処理
+            if (key === 'Backspace') {
+                e.preventDefault();
+                pressKey('Backspace');
+                return;
+            }
+
+            let inputKey = null;
+            if (/^[0-9]$/.test(key) || key === '+' || key === '-' || key === 'x' || key === 'X') {
+                inputKey = key === 'X' ? 'x' : key;
+            } else if ((key === '(' || key === ')') &&
+                       document.querySelector('.key.paren-btn:not(:disabled)')) {
+                inputKey = key;
+            }
+
+            if (inputKey !== null) {
+                e.preventDefault();
+                pressKey(inputKey);
+            }
+        }
+
         /* --- テキストブロックを作成する関数 --- */
         function createTextBlock(containerEl, initialValue = "") {
             const input = document.createElement('input');
@@ -2418,7 +2452,7 @@
                 }
             }
                 
-            input.addEventListener('keydown', (e) => e.preventDefault());
+            input.addEventListener('keydown', handleEditorKeydown);
             containerEl.appendChild(input);
             return input;
         }
@@ -2460,8 +2494,8 @@
 
                 // 切り分けた数字を分母にセット
                 denInput.value = denValue;
-                numInput.addEventListener('keydown', (e) => e.preventDefault());
-                denInput.addEventListener('keydown', (e) => e.preventDefault());
+                numInput.addEventListener('keydown', handleEditorKeydown);
+                denInput.addEventListener('keydown', handleEditorKeydown);
                 fractionNode.appendChild(numInput);
                 fractionNode.appendChild(line);
                 fractionNode.appendChild(denInput);
