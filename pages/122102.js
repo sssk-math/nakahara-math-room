@@ -1,3 +1,39 @@
+const HINT_MASTER = {
+            // ② 通常時の回答状況に応じたメッセージ
+            status: {
+                initial: "まずはノーヒントで！",
+                perfect: "全問ノーミスパーフェクト！",
+                finished: "全問終了！",
+                correctFirst: "一発正解！<br>『次の問題へ』を押そう。",
+                correctFixed: "ナイス修正！<br>『次の問題へ』を押そう。",
+                sendPrompt: "全問終了！<br>『送信』ボタンを押そう。",
+                manualStep: "カッコを使って<br>係数をまとめてみよう！" 
+            },
+            // ③ ミスを重ねたときのアドバイス
+            mistakes: {
+                // 【ミス1回目】ノーマルモード時のヒント
+                first: {
+                    signWrong: "計算は合ってるよ！<br>符号（$+$ や $-$）が違うよ。<br>答えの符号をもう一度確認！",
+                    calcWrong: "符号は合ってるよ！<br>数字の計算間違いがないか<br>もう一度確かめよう。",
+                    charWrong: "符号も計算もバッチリ！<br>うしろの文字（$x$）を<br>忘れずにつけよう！", 
+                    otherWrong: "何かが違うよ。<br>符号・数字・文字を<br>もう一度、丁寧に！"
+                },
+                
+                // 【ミス2回目以降】ステップモード時のヒント
+                stepMode: {
+                    stepIntro: "2回間違えたので、<br>カッコでまとめた途中式<br>$(\\pm a \\pm b)x$ を書こう！",
+                    stepSuccess: "途中式バッチリ！<br>カッコの中を計算して<br>最後の答えを出そう！",
+                    stepWrong: "途中式が違うよ！<br>$+(-2)$ のように重ねず<br>$(\\pm a \\pm b)x$ の形に整えよう！",
+                    giveUp: "符号のまとめ方と<br>数字の計算をもう一度確認！<br>文字（$x$）も忘れずにね。"
+                }
+            },
+            // ④ タイムアップ時のメッセージ
+            timeout: {
+                default: "時間切れ！<br>正負の数の計算を思い出して、<br>もう一度考えてみよう！",
+                stepMode: "時間切れ！<br>カッコの中に数を入れて、<br>$(\\pm a \\pm b)x$ を計算しよう！"
+            }
+        };
+
 const FIXED_PROBLEMS = [
 {html:'$8x - (-2x)$',ansStep:'(8+2)x',answer:'10x',pattern:'pos_neg_pos'},
 {html:'$-6x - x$',ansStep:'(-6-1)x',answer:'-7x',pattern:'neg_pos_neg'},
