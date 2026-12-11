@@ -823,6 +823,12 @@
             margin-top: 4px;
         }
 
+        .start-number-area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
         .start-menu {
             display: flex;
             flex-direction: column;
@@ -840,6 +846,11 @@
             border-radius: 10px;
             cursor: pointer;
             transition: all 0.15s;
+        }
+
+        .start-menu-btn:focus-visible {
+            outline: 4px solid #ffbf47;
+            outline-offset: 4px;
         }
 
         .start-menu-btn:active {
@@ -1103,6 +1114,37 @@
                 <div class="start-title-main">文字式の加減</div>
                 <div class="start-title-sub">Step2：同類項の差</div>
             </div>
+            <div class="start-number-area">
+<div class="number-field-wrapper" id="wrapper-area">
+                <input type="text" id="number-field" class="login-input" placeholder="生徒番号" readonly autocomplete="off">
+                
+                <div class="input-tooltip" id="number-tooltip">
+                    <div class="tooltip-hint">
+                        💡 1年2組34番 → 「1234」<br>
+                        <span style="font-size: 10px; color: #888;">クラス: 1〜5組 / 番号: 01〜35</span>
+                    </div>
+                    
+                    <div class="keypad-mini">
+                        <button class="key-mini" onclick="pressNum('7')">7</button>
+                        <button class="key-mini" onclick="pressNum('8')">8</button>
+                        <button class="key-mini" onclick="pressNum('9')">9</button>
+                        
+                        <button class="key-mini" onclick="pressNum('4')">4</button>
+                        <button class="key-mini" onclick="pressNum('5')">5</button>
+                        <button class="key-mini" onclick="pressNum('6')">6</button>
+                        
+                        <button class="key-mini" onclick="pressNum('1')">1</button>
+                        <button class="key-mini" onclick="pressNum('2')">2</button>
+                        <button class="key-mini" onclick="pressNum('3')">3</button>
+                        
+                        <button class="key-mini" onclick="pressNum('0')">0</button>
+                        <button class="key-mini btn-clear" onclick="pressClear()">⌫ 消す</button>
+                    </div>
+                    
+                    <div class="error-msg" id="error-display">存在しない番号です</div>
+                </div>
+            </div>
+            </div>
             <div class="start-menu">
                 <button class="start-menu-btn" onclick="showScreen('screen-mondai'); renderMondaiGrid();">📚 問題選択</button>
                 <button class="start-menu-btn" onclick="enterKenteiScreen()">📝 検定</button>
@@ -1178,39 +1220,6 @@
                     </div>
                 </div>
             </div>
-            
-            <div style="display: flex; align-items: center; gap: 8px;">
-            <div class="number-field-wrapper" id="wrapper-area">
-                <input type="text" id="number-field" class="login-input" placeholder="生徒番号" readonly autocomplete="off">
-                
-                <div class="input-tooltip" id="number-tooltip">
-                    <div class="tooltip-hint">
-                        💡 1年2組34番 → 「1234」<br>
-                        <span style="font-size: 10px; color: #888;">クラス: 1〜5組 / 番号: 01〜35</span>
-                    </div>
-                    
-                    <div class="keypad-mini">
-                        <button class="key-mini" onclick="pressNum('7')">7</button>
-                        <button class="key-mini" onclick="pressNum('8')">8</button>
-                        <button class="key-mini" onclick="pressNum('9')">9</button>
-                        
-                        <button class="key-mini" onclick="pressNum('4')">4</button>
-                        <button class="key-mini" onclick="pressNum('5')">5</button>
-                        <button class="key-mini" onclick="pressNum('6')">6</button>
-                        
-                        <button class="key-mini" onclick="pressNum('1')">1</button>
-                        <button class="key-mini" onclick="pressNum('2')">2</button>
-                        <button class="key-mini" onclick="pressNum('3')">3</button>
-                        
-                        <button class="key-mini" onclick="pressNum('0')">0</button>
-                        <button class="key-mini btn-clear" onclick="pressClear()">⌫ 消す</button>
-                    </div>
-                    
-                    <div class="error-msg" id="error-display">存在しない番号です</div>
-                </div>
-            </div>
-                <button id="send-btn" onclick="manualSendToGoogleForm()" disabled>送信</button>
-        </div>
         </div>
         
         <div class="main-content" id="quiz-screen">
@@ -1355,6 +1364,39 @@
         const tooltip = document.getElementById('number-tooltip');
         const errorDisplay = document.getElementById('error-display');
         let isConfirmed = false;
+        let confirmedStudentNumber = '';
+        const STUDENT_NUMBER_KEY = 'doukou_no_sa_student_number_v1';
+
+        /* --- 生徒番号を表示用の文字列に変換する --- */
+        function formatStudentNumber(value) {
+            if (value === '9999') return '先生用';
+            if (/^[1-3][1-5](0[1-9]|[1-2][0-9]|3[0-5])$/.test(value)) {
+                return `${value[0]}年${value[1]}組${Number(value.slice(2))}番`;
+            }
+            return value;
+        }
+
+        /* --- 確定済みの生徒番号を4桁の数字で取得する --- */
+        function getStudentNumber() {
+            return confirmedStudentNumber || (numberField ? numberField.value.trim() : '');
+        }
+
+        /* --- 保存済みの生徒番号を復元する --- */
+        function restoreStudentNumber() {
+            if (!numberField) return;
+            try {
+                const savedNumber = localStorage.getItem(STUDENT_NUMBER_KEY);
+                if (savedNumber && /^(9999|[1-3][1-5](0[1-9]|[1-2][0-9]|3[0-5]))$/.test(savedNumber)) {
+                    confirmedStudentNumber = savedNumber;
+                    numberField.value = formatStudentNumber(savedNumber);
+                    isConfirmed = true;
+                } else if (savedNumber) {
+                    localStorage.removeItem(STUDENT_NUMBER_KEY);
+                }
+            } catch (e) {
+                // 保存データを利用できない場合は、通常の入力を続ける
+            }
+        }
 
         function updateMathJax(elements) {
             if (window.MathJax && MathJax.typesetPromise) {
@@ -1669,6 +1711,7 @@
             // 通常の答え合わせ
             if (userStr === q.answer) {
                 isCompleted = true;
+                if (practiceMode) saveCurrentPracticeResult();
                 clearInterval(questionTimerId);
                 document.getElementById('countdown-timer').style.display = 'none';
                 document.getElementById('group-answer').className = "input-box-group locked-correct";
@@ -2127,7 +2170,7 @@
         /* --- 2. 数字キー押下時の処理 --- */
         function pressNum(num) {
             if (!numberField) return;
-            let currentVal = numberField.value;
+            let currentVal = isConfirmed ? confirmedStudentNumber : numberField.value;
 
             // すでに4桁入っている（エラー状態）のに新しく数字が押された場合、
             // 自動的にリセットして、その数字を1桁目にする
@@ -2154,7 +2197,14 @@
 
         /* --- 3. 入力完了時の確定処理 --- */
         function completeInput(value) {
+            confirmedStudentNumber = value;
+            numberField.value = formatStudentNumber(value);
             isConfirmed = true;
+            try {
+                localStorage.setItem(STUDENT_NUMBER_KEY, value);
+            } catch (e) {
+                // 保存に失敗しても、その場での入力・演習は続ける
+            }
             tooltip.classList.remove('show');
             numberField.blur();
             console.log('確定した番号: ' + value);
@@ -2164,7 +2214,13 @@
         /* --- 4. 「消す」キー（1文字削除）押下時の処理 --- */
         function pressClear() {
             if (!numberField) return;
-            let currentVal = numberField.value;
+            try {
+                localStorage.removeItem(STUDENT_NUMBER_KEY);
+            } catch (e) {
+                // 保存データを削除できない場合も入力操作は続ける
+            }
+            let currentVal = isConfirmed ? confirmedStudentNumber : numberField.value;
+            confirmedStudentNumber = '';
             if (currentVal.length > 0) {
                 numberField.value = currentVal.slice(0, -1);
             }
@@ -2396,6 +2452,135 @@
             }
         }
 
+        function handleEditorKeydown(e) {
+            const key = e.key;
+            if (!gameStarted || isCompleted) return;
+
+            // Backspaceは解答入力中の文字削除に使用
+            if (key === 'Backspace') {
+                e.preventDefault();
+                pressKey('Backspace');
+                return;
+            }
+
+            let inputKey = null;
+            if (/^[0-9]$/.test(key) || key === '+' || key === '-' || key === 'x' || key === 'X') {
+                inputKey = key === 'X' ? 'x' : key;
+            } else if ((key === '(' || key === ')') &&
+                       document.querySelector('.key.paren-btn:not(:disabled)')) {
+                inputKey = key;
+            }
+
+            if (inputKey !== null) {
+                e.preventDefault();
+                pressKey(inputKey);
+            }
+        }
+
+        // 開始画面のメニュー選択と、各画面から開始画面へ戻る操作を処理
+        function focusStartMenu(index = 0) {
+            const buttons = Array.from(document.querySelectorAll('#screen-start .start-menu-btn'));
+            if (!buttons.length) return;
+            const safeIndex = Math.max(0, Math.min(index, buttons.length - 1));
+            buttons[safeIndex].focus();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            const visibleScreen = Array.from(document.querySelectorAll('.app-screen'))
+                .find(screen => screen.style.display !== 'none');
+            if (!visibleScreen) return;
+
+            // 開始画面では上下キーでメニューを移動（初期選択は「問題選択」）
+            if (visibleScreen.id === 'screen-start') {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    const buttons = Array.from(document.querySelectorAll('#screen-start .start-menu-btn'));
+                    if (!buttons.length) return;
+                    e.preventDefault();
+                    const currentIndex = buttons.indexOf(document.activeElement);
+                    const baseIndex = currentIndex >= 0 ? currentIndex : 0;
+                    const direction = e.key === 'ArrowDown' ? 1 : -1;
+                    const nextIndex = (baseIndex + direction + buttons.length) % buttons.length;
+                    focusStartMenu(nextIndex);
+                }
+                // Enterはフォーカス中のボタン本来のクリック動作に任せる
+                return;
+            }
+
+            // 問題選択画面では矢印キーで問題セルのフォーカスを移動する
+            if (visibleScreen.id === 'screen-mondai' &&
+                ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                const cells = Array.from(document.querySelectorAll('#mondai-grid-wrap .grid-cell'));
+                const currentIndex = cells.indexOf(document.activeElement);
+                if (currentIndex >= 0) {
+                    e.preventDefault();
+                    const columns = 9;
+                    const offsets = {
+                        ArrowUp: -columns,
+                        ArrowDown: columns,
+                        ArrowLeft: -1,
+                        ArrowRight: 1
+                    };
+                    const nextIndex = currentIndex + offsets[e.key];
+                    const nextCell = cells[nextIndex];
+
+                    // 未解放の問題には移動せず、解放済みの問題だけを選択可能にする
+                    if (nextCell && !nextCell.disabled) {
+                        nextCell.focus();
+                        nextCell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }
+                }
+                return;
+            }
+
+            // 問題選択モードの解答中はBackspaceで入力内容を削除する
+            if (e.key === 'Backspace' &&
+                visibleScreen.id === 'screen-kentei' &&
+                practiceMode && gameStarted && !isCompleted) {
+                if (!e.defaultPrevented) {
+                    e.preventDefault();
+                    pressKey('Backspace');
+                }
+                return;
+            }
+
+            // 問題選択モードでクリア後にBackspaceを押した場合は、問題選択画面へ戻る
+            if (e.key === 'Backspace' &&
+                visibleScreen.id === 'screen-kentei' &&
+                practiceMode && isCompleted) {
+                e.preventDefault();
+                exitPracticeMode();
+                showScreen('screen-mondai');
+                renderMondaiGrid();
+                return;
+            }
+
+            // 各サブ画面のBackspaceで開始画面へ戻る
+            if (e.key === 'Backspace' &&
+                ['screen-mondai', 'screen-kentei', 'screen-kiroku', 'screen-settei'].includes(visibleScreen.id)) {
+                // 検定画面の解答欄では、既存の文字削除処理を優先する
+                if (visibleScreen.id === 'screen-kentei' && e.defaultPrevented) return;
+                e.preventDefault();
+                if (visibleScreen.id === 'screen-kentei' && practiceMode) {
+                    exitPracticeMode();
+                }
+                showScreen('screen-start');
+                return;
+            }
+
+            // 検定画面のEnterはフォーカス位置に関係なく、開始・判定・次の問題へ進む
+            if (visibleScreen.id === 'screen-kentei' && e.key === 'Enter') {
+                e.preventDefault();
+                if (!gameStarted || isCompleted) {
+                    handleAction();
+                } else if (actionBtn && !actionBtn.disabled) {
+                    handleAction();
+                }
+            }
+        });
+
+        // ページを開いた直後は「問題選択」ボタンを選択状態にする
+        focusStartMenu(0);
+
         /* --- テキストブロックを作成する関数 --- */
         function createTextBlock(containerEl, initialValue = "") {
             const input = document.createElement('input');
@@ -2515,16 +2700,12 @@
             // すでに送信完了している場合は状態を上書きしない
             if (window.isAlreadySubmitted) return;
 
-            const numVal = numberField ? numberField.value.trim() : "";
-            const sendBtnTop = document.getElementById('send-btn');       
+            const numVal = getStudentNumber();
             const sendBtnBottom = document.getElementById('action-btn');   
-        
-            if (sendBtnTop && sendBtnTop.textContent === "完了") return;
 
             // 生徒番号が4桁で確定(isConfirmed)しており、かつゲームクリア状態であれば送信可能
             const canSend = (isCorrectState && numVal !== "" && /^\d{4}$/.test(numVal) && isConfirmed);
             
-            if (sendBtnTop) sendBtnTop.disabled = !canSend;
             if (currentControlState === 'finished') {
                 if (sendBtnBottom) {
                     sendBtnBottom.disabled = !canSend;
@@ -2561,18 +2742,13 @@
 
         /* --- Googleフォームへ手動で送信する関数 --- */
         function manualSendToGoogleForm() {
-            const numInput = numberField ? numberField.value.trim() : "";
+            const numInput = getStudentNumber();
             if (numInput === "" || !isConfirmed || !/^\d{4}$/.test(numInput) || !isCorrectState || window.isAlreadySubmitted) {
                 return;
             }
             
-            const sendBtnTop = document.getElementById('send-btn');
             const sendBtnBottom = document.getElementById('action-btn'); 
             
-            if (sendBtnTop) {
-                sendBtnTop.textContent = "送信中";
-                sendBtnTop.disabled = true; 
-            }
             if (currentControlState === 'finished' && sendBtnBottom) {
                 sendBtnBottom.textContent = "送信中";
                 sendBtnBottom.disabled = true;
@@ -2590,7 +2766,6 @@
             if (tooltip) tooltip.classList.remove('show');
         
             setTimeout(() => { 
-                if (sendBtnTop) sendBtnTop.textContent = "完了"; 
                 if (currentControlState === 'finished' && sendBtnBottom) {
                     sendBtnBottom.textContent = "完了";
                     sendBtnBottom.className = "key clear-btn"; 
@@ -2679,13 +2854,33 @@
         /* ==========================================================================
            JS: 画面切り替え（開始画面／問題選択／検定／記録／設定）
            ========================================================================== */
+        // 開始画面に戻った際のメニュー選択位置
+// 各画面から開始画面へ戻ったときに選択するメニューボタンの番号
+        // 問題選択=0、検定=1、記録=2、設定=3
+        let lastStartMenuIndex = 0;
+        const START_MENU_INDEX_BY_SCREEN = {
+            'screen-mondai': 0,
+            'screen-kentei': 1,
+            'screen-kiroku': 2,
+            'screen-settei': 3
+        };
+
         function showScreen(screenId) {
+            // 開始画面以外へ移動するとき、移動元画面に対応するメニュー位置を記録する
+            if (screenId !== 'screen-start' &&
+                Object.prototype.hasOwnProperty.call(START_MENU_INDEX_BY_SCREEN, screenId)) {
+                lastStartMenuIndex = START_MENU_INDEX_BY_SCREEN[screenId];
+            }
+
             document.querySelectorAll('.app-screen').forEach(el => {
                 el.style.display = 'none';
             });
             const target = document.getElementById(screenId);
             if (target) {
                 target.style.display = 'flex';
+                if (screenId === 'screen-start') {
+                    focusStartMenu(lastStartMenuIndex);
+                }
             }
         }
 
@@ -3131,6 +3326,25 @@ const FIXED_PROBLEMS = [
             savePracticeProgress();
         }
 
+        function getMondaiGridFocusIndex() {
+            const allCompleted = practiceProgress.length === FIXED_PROBLEMS.length
+                && practiceProgress.every(status => status >= 1);
+
+            // 全問クリア後は、最も番号の小さい☆を優先する
+            if (allCompleted) {
+                const firstMistakeIndex = practiceProgress.findIndex(status => status === 1);
+                return firstMistakeIndex >= 0 ? firstMistakeIndex : 0;
+            }
+
+            // 取り組める問題のうち、最も番号が大きいものを選ぶ
+            let focusIndex = 0;
+            for (let i = 0; i < FIXED_PROBLEMS.length; i++) {
+                const unlocked = (i === 0) || (practiceProgress[i - 1] >= 1);
+                if (unlocked) focusIndex = i;
+            }
+            return focusIndex;
+        }
+
         /* --- 問題選択画面のグリッドを描画する関数 --- */
         function renderMondaiGrid() {
             const wrap = document.getElementById('mondai-grid-wrap');
@@ -3164,7 +3378,14 @@ const FIXED_PROBLEMS = [
                       + `</button>`;
             }
             wrap.innerHTML = html;
-            wrap.scrollTop = 0;
+
+            const focusIndex = getMondaiGridFocusIndex();
+            const focusTarget = wrap.querySelectorAll('.grid-cell')[focusIndex];
+            if (focusTarget) {
+                focusTarget.focus();
+                focusTarget.scrollIntoView({ block: 'nearest' });
+            }
+
             updateMathJax([wrap]);
         }
 
