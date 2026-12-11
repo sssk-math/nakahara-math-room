@@ -2813,7 +2813,7 @@
                 saveKenteiRecords();
             }
             
-            const numInput = numberField ? numberField.value.trim() : "";
+            const numInput = getStudentNumber();
             const isValidNum = (isConfirmed && /^\d{4}$/.test(numInput));
             
             if (isValidNum && !window.isAlreadySubmitted) {
