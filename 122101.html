@@ -2404,18 +2404,6 @@
         /* --- 物理キーボード入力を画面テンキーと同じ処理に通す関数 --- */
         function handleEditorKeydown(e) {
             const key = e.key;
-
-            // Enterは入力中なら判定、正解後なら次の問題へ進む
-            if (key === 'Enter') {
-                e.preventDefault();
-                if (isCompleted) {
-                    handleAction();
-                } else if (gameStarted && actionBtn && !actionBtn.disabled) {
-                    handleAction();
-                }
-                return;
-            }
-
             if (!gameStarted || isCompleted) return;
 
             // Backspaceは解答入力中の文字削除に使用
@@ -2439,14 +2427,20 @@
             }
         }
 
-        // 検定画面でEnterによる開始、問題選択モードの正解後にBackspaceで一覧へ戻る
+        // 検定画面のEnter操作と、問題選択モードのBackspace操作を画面全体で処理
         document.addEventListener('keydown', (e) => {
             const kenteiScreen = document.getElementById('screen-kentei');
             const isKenteiVisible = kenteiScreen && kenteiScreen.style.display !== 'none';
+            if (!isKenteiVisible) return;
 
-            if (e.key === 'Enter' && isKenteiVisible && !gameStarted) {
+            // Enterはフォーカス位置に関係なく、開始・判定・次の問題へ進む操作に統一
+            if (e.key === 'Enter') {
                 e.preventDefault();
-                handleAction();
+                if (!gameStarted || isCompleted) {
+                    handleAction();
+                } else if (actionBtn && !actionBtn.disabled) {
+                    handleAction();
+                }
                 return;
             }
 
