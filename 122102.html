@@ -30,6 +30,7 @@
             margin: 0;
             padding: 0;
             user-select: none;
+            touch-action: manipulation;
         }
 
         /* --- ボディの基本スタイル --- */
@@ -1418,6 +1419,7 @@
         window.addEventListener('DOMContentLoaded', () => {
             resizeApp();
             initValidationControls();
+                        restoreStudentNumber();
             quizData = generateQuizData();
             loadPracticeProgress();
             loadKenteiRecords();
