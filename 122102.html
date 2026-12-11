@@ -913,6 +913,11 @@
             margin-top: 2px;
         }
 
+        .grid-cell:focus-visible {
+            outline: 3px solid #1a73e8;
+            outline-offset: 1px;
+        }
+
         /* --- 問題選択：306問グリッド --- */
         .mondai-grid {
             flex: 1;
@@ -1493,11 +1498,6 @@
         function showStartLayout() {
             // 【追加】「もう一回」押下時のロック解除・初期化処理
             window.isAlreadySubmitted = false;
-            const sendBtnTop = document.getElementById('send-btn');
-            if (sendBtnTop) {
-                sendBtnTop.textContent = "送信";
-                sendBtnTop.disabled = true;
-            }
             if (numberField) {
                 numberField.disabled = false;
             }
@@ -1714,6 +1714,7 @@
             // 通常の答え合わせ
             if (userStr === q.answer) {
                 isCompleted = true;
+                // 問題選択モードでは、正解した瞬間にクリア結果を保存する
                 if (practiceMode) saveCurrentPracticeResult();
                 clearInterval(questionTimerId);
                 document.getElementById('countdown-timer').style.display = 'none';
@@ -1884,11 +1885,16 @@
                 updateControlKeysState('expression'); 
                 
                 const op = currentQuestionIndex >= 3 ? '÷' : '×';
-                hintBody.innerHTML = HINT_MASTER.mistakes.stepMode.stepIntro.replace('×', op);
+                const hintBody = document.getElementById('hint-text');
 
-                // 画面にテキストを出した直後に、MathJaxの再変換を指示する
-                if (typeof updateMathJax === 'function') {
-                    updateMathJax([hintBody]);
+                if (hintBody) {
+                    hintBody.innerHTML =
+                        HINT_MASTER.mistakes.stepMode.stepIntro.replace('×', op);
+
+                    // 画面にテキストを出した直後に、MathJaxの再変換を指示する
+                    if (typeof updateMathJax === 'function') {
+                        updateMathJax([hintBody]);
+                    }
                 }
 
                 // 途中式エディタの中にテキストブロックを生成
@@ -2144,8 +2150,14 @@
             // 入力欄クリック時の処理
             numberField.addEventListener('click', (e) => {
                 e.stopPropagation();
+                try {
+                    localStorage.removeItem(STUDENT_NUMBER_KEY);
+                } catch (e) {
+                    // 保存データを削除できない場合も入力操作は続ける
+                }
                 if (isConfirmed || numberField.value !== '') {
                     numberField.value = '';
+                    confirmedStudentNumber = '';
                     isConfirmed = false;
                     errorDisplay.style.display = 'none';
                     updateSendButtonState();
@@ -2162,6 +2174,7 @@
             document.addEventListener('click', (e) => {
                 if (tooltip.classList.contains('show') && !isConfirmed) {
                     numberField.value = '';
+                    confirmedStudentNumber = '';
                     errorDisplay.style.display = 'none';
                     tooltip.classList.remove('show');
                     numberField.blur();
@@ -2243,7 +2256,7 @@
             }
             if (isCompleted) {
                 if (practiceMode) {
-                    recordPracticeResult();
+                    advancePracticeToNext();
                     return;
                 }
                 if (currentControlState === 'finished') {
@@ -2601,7 +2614,7 @@
                 }
             }
                 
-            input.addEventListener('keydown', (e) => e.preventDefault());
+            input.addEventListener('keydown', handleEditorKeydown);
             containerEl.appendChild(input);
             return input;
         }
@@ -2643,8 +2656,8 @@
 
                 // 切り分けた数字を分母にセット
                 denInput.value = denValue;
-                numInput.addEventListener('keydown', (e) => e.preventDefault());
-                denInput.addEventListener('keydown', (e) => e.preventDefault());
+                numInput.addEventListener('keydown', handleEditorKeydown);
+                denInput.addEventListener('keydown', handleEditorKeydown);
                 fractionNode.appendChild(numInput);
                 fractionNode.appendChild(line);
                 fractionNode.appendChild(denInput);
@@ -2800,11 +2813,6 @@
             clearInterval(timerInterval);
             timerInterval = setInterval(updateTimer, 100);
             document.getElementById('best-update-message').innerText = "";
-            const sendBtn = document.getElementById('send-btn');
-            if (sendBtn) {
-                sendBtn.disabled = true;
-                sendBtn.textContent = "送信";
-            }
             if (numberField) numberField.disabled = false;
         }
         /* --- タイマークロックを停止し、結果を評価する関数 --- */
@@ -2825,7 +2833,7 @@
                 saveKenteiRecords();
             }
             
-            const numInput = numberField ? numberField.value.trim() : "";
+            const numInput = getStudentNumber();
             const isValidNum = (isConfirmed && /^\d{4}$/.test(numInput));
             
             if (isValidNum && !window.isAlreadySubmitted) {
@@ -2833,12 +2841,7 @@
                 executeFormSubmit(numInput, "", lastClearTimeText, score);
                 window.isAlreadySubmitted = true; 
                 
-                const sendBtnTop = document.getElementById('send-btn');
                 const sendBtnBottom = document.getElementById('action-btn');
-                if (sendBtnTop) {
-                    sendBtnTop.textContent = "完了";
-                    sendBtnTop.disabled = true;
-                }
                 if (sendBtnBottom) {
                     sendBtnBottom.textContent = "完了";
                     sendBtnBottom.disabled = true;
