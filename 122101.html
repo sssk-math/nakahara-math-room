@@ -2189,7 +2189,7 @@
             }
             if (isCompleted) {
                 if (practiceMode) {
-                    recordPracticeResult();
+                    advancePracticeToNext();
                     return;
                 }
                 if (currentControlState === 'finished') {
@@ -2403,18 +2403,22 @@
 
         /* --- 物理キーボード入力を画面テンキーと同じ処理に通す関数 --- */
         function handleEditorKeydown(e) {
-            if (!gameStarted || isCompleted) return;
-
             const key = e.key;
 
-            // Enterで判定（判定ボタンが有効な場合のみ）
+            // Enterは入力中なら判定、正解後なら次の問題へ進む
             if (key === 'Enter') {
                 e.preventDefault();
-                if (actionBtn && !actionBtn.disabled) handleAction();
+                if (isCompleted) {
+                    handleAction();
+                } else if (gameStarted && actionBtn && !actionBtn.disabled) {
+                    handleAction();
+                }
                 return;
             }
 
-            // Backspaceは画面テンキーと同じ削除処理
+            if (!gameStarted || isCompleted) return;
+
+            // Backspaceは解答入力中の文字削除に使用
             if (key === 'Backspace') {
                 e.preventDefault();
                 pressKey('Backspace');
@@ -2434,6 +2438,24 @@
                 pressKey(inputKey);
             }
         }
+
+        // 検定画面でEnterによる開始、問題選択モードの正解後にBackspaceで一覧へ戻る
+        document.addEventListener('keydown', (e) => {
+            const kenteiScreen = document.getElementById('screen-kentei');
+            const isKenteiVisible = kenteiScreen && kenteiScreen.style.display !== 'none';
+
+            if (e.key === 'Enter' && isKenteiVisible && !gameStarted) {
+                e.preventDefault();
+                handleAction();
+                return;
+            }
+
+            // 解答入力中のBackspaceは文字削除を優先し、正解後のみ一覧へ戻す
+            if (e.key === 'Backspace' && practiceMode && isCompleted) {
+                e.preventDefault();
+                goBackFromKentei();
+            }
+        });
 
         /* --- テキストブロックを作成する関数 --- */
         function createTextBlock(containerEl, initialValue = "") {
