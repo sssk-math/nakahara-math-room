@@ -968,6 +968,7 @@
     const progressEl = document.getElementById('progress');
 
     let mathjaxPromise = Promise.resolve();
+    const STUDENT_NUMBER_KEY = 'student_number';
     function updateMathJax(elements) {
         if (window.MathJax && MathJax.typesetPromise) {
         mathjaxPromise = mathjaxPromise.then(() => MathJax.typesetPromise(elements))
@@ -1565,6 +1566,12 @@ function showStartLayout() {
     }
 
     function initValidationControls() {
+        try {
+            const savedNumber = localStorage.getItem(STUDENT_NUMBER_KEY);
+            if (savedNumber && /^\d{4}$/.test(savedNumber)) {
+                studentNumField.value = savedNumber;
+            }
+        } catch (e) { /* 保存データを利用できない場合も入力を続ける */ }
         const studentNumField = document.getElementById('number-field');
 
         studentNumField.addEventListener('input', (e) => {
@@ -1619,6 +1626,19 @@ function showStartLayout() {
         field.value = field.value
         .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
         .replace(/[^0-9]/g, '');
+        try {
+            if (/^\d{4}$/.test(field.value)) {
+                const c = parseInt(field.value.substring(1, 2), 10);
+                const n = parseInt(field.value.substring(2, 4), 10);
+                if (c >= 1 && c <= 5 && n >= 1 && n <= 35) {
+                    localStorage.setItem(STUDENT_NUMBER_KEY, field.value);
+                } else {
+                    localStorage.removeItem(STUDENT_NUMBER_KEY);
+                }
+            } else {
+                localStorage.removeItem(STUDENT_NUMBER_KEY);
+            }
+        } catch (e) { /* 保存失敗時も入力は継続 */ }
 
         if (field.value.length === 4) {
         const classNum = parseInt(field.value.substring(1, 2), 10);
