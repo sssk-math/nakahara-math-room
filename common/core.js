@@ -459,5 +459,9 @@
     
 function resizeApp() {
             const scale = Math.min(window.innerWidth / 960, window.innerHeight / 640, 1);
+            const scaledWidth = 960 * scale;
+            const left = Math.max(0, (window.innerWidth - scaledWidth) / 2);
+            container.style.left = `${left}px`;
+            container.style.top = '0px';
             container.style.transform = `scale(${scale})`;
         }
