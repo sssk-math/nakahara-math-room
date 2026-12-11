@@ -935,6 +935,11 @@
             padding: 1px;
         }
 
+        .grid-cell:focus-visible {
+            outline: 3px solid #1a73e8;
+            outline-offset: 1px;
+        }
+
         .grid-cell.locked {
             background-color: #e9ecef;
             border-color: #ced4da;
@@ -1674,6 +1679,8 @@
             // 通常の答え合わせ
             if (userStr === q.answer) {
                 isCompleted = true;
+                // 問題選択モードでは、正解した瞬間にクリア結果を保存する
+                if (practiceMode) saveCurrentPracticeResult();
                 clearInterval(questionTimerId);
                 document.getElementById('countdown-timer').style.display = 'none';
                 document.getElementById('group-answer').className = "input-box-group locked-correct";
@@ -2461,6 +2468,17 @@
                 return;
             }
 
+            // 問題選択モードの解答中はBackspaceで入力内容を削除する
+            if (e.key === 'Backspace' &&
+                visibleScreen.id === 'screen-kentei' &&
+                practiceMode && gameStarted && !isCompleted) {
+                if (!e.defaultPrevented) {
+                    e.preventDefault();
+                    pressKey('Backspace');
+                }
+                return;
+            }
+
             // 各サブ画面のBackspaceで開始画面へ戻る
             if (e.key === 'Backspace' &&
                 ['screen-mondai', 'screen-kentei', 'screen-kiroku', 'screen-settei'].includes(visibleScreen.id)) {
@@ -3226,6 +3244,26 @@ const FIXED_PROBLEMS = [
             savePracticeProgress();
         }
 
+        /* --- 問題選択画面を開いたときの初期フォーカス番号を決める --- */
+        function getMondaiGridFocusIndex() {
+            const allCompleted = practiceProgress.length === FIXED_PROBLEMS.length
+                && practiceProgress.every(status => status >= 1);
+
+            // 全問クリア後は、最も番号の小さい☆を優先する
+            if (allCompleted) {
+                const firstMistakeIndex = practiceProgress.findIndex(status => status === 1);
+                return firstMistakeIndex >= 0 ? firstMistakeIndex : 0;
+            }
+
+            // 取り組める問題のうち、最も番号が大きいものを選ぶ
+            let focusIndex = 0;
+            for (let i = 0; i < FIXED_PROBLEMS.length; i++) {
+                const unlocked = (i === 0) || (practiceProgress[i - 1] >= 1);
+                if (unlocked) focusIndex = i;
+            }
+            return focusIndex;
+        }
+
         /* --- 問題選択画面のグリッドを描画する関数 --- */
         function renderMondaiGrid() {
             const wrap = document.getElementById('mondai-grid-wrap');
@@ -3259,7 +3297,14 @@ const FIXED_PROBLEMS = [
                       + `</button>`;
             }
             wrap.innerHTML = html;
-            wrap.scrollTop = 0;
+
+            const focusIndex = getMondaiGridFocusIndex();
+            const focusTarget = wrap.querySelectorAll('.grid-cell')[focusIndex];
+            if (focusTarget) {
+                focusTarget.focus();
+                focusTarget.scrollIntoView({ block: 'nearest' });
+            }
+
             updateMathJax([wrap]);
         }
 
