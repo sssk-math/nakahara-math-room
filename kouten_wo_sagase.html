@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交点をさがせ！（初級）</title>
+<style>
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #eef2f7;
+  overflow: hidden;
+  font-family: sans-serif;
+}
+#app {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: 960px;
+  height: 640px;
+  transform-origin: top center;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .2);
+  overflow: hidden;
+  user-select: none;
+}
+#top {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  box-sizing: border-box;
+  background: #2b5fb4;
+  color: #fff;
+  font-size: 24px;
+  font-weight: bold;
+}
+#cv {
+  display: block;
+  width: 960px;
+  height: 520px;
+  touch-action: none;
+  background: #fafcff;
+}
+#bar {
+  height: 60px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  background: #f0f3f8;
+}
+#sub {
+  display: none;
+  gap: 6px;
+}
+button {
+  font-size: 16px;
+  padding: 8px 10px;
+  border: 2px solid #2b5fb4;
+  background: #fff;
+  color: #2b5fb4;
+  border-radius: 8px;
+}
+button.on {
+  background: #2b5fb4;
+  color: #fff;
+}
+button:disabled {
+  opacity: .35;
+}
+#tAns, #nextBtn, #tRuler, #tComp {
+  width: 96px;
+  height: 48px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1.1;
+}
+#nextBtn {
+  display: none;
+}
+.grp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#gR {
+  justify-content: flex-end;
+}
+#mid {
+  position: relative;
+  width: 96px;
+}
+#none {
+  display: none;
+  position: absolute;
+  left: 104px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  border-color: #c0392b;
+  color: #c0392b;
+}
+#menu {
+  position: absolute;
+  top: 60px;
+  left: 0;
+  width: 960px;
+  height: 580px;
+  box-sizing: border-box;
+  padding-top: 20px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#menu h2 {
+  margin: 0 0 16px;
+  font-size: 26px;
+  color: #2b5fb4;
+}
+#grid {
+  display: grid;
+  grid-template-columns: repeat(2, 340px);
+  gap: 16px;
+}
+.pb {
+  height: 140px;
+  font-size: 26px;
+  font-weight: bold;
+}
+.pb small {
+  display: block;
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: normal;
+  color: #555;
+}
+.pb.ok {
+  background: #e8f6ee;
+  border-color: #27ae60;
+}
+.pb.perfect {
+  background: #fff7d6;
+  border-color: #e6a700;
+}
+#openSet {
+  margin-top: 24px;
+  width: 200px;
+}
+#settings {
+  position: absolute;
+  top: 60px;
+  left: 0;
+  width: 960px;
+  height: 580px;
+  box-sizing: border-box;
+  padding-top: 20px;
+  background: #fff;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+}
+#settings h2 {
+  margin: 0 0 24px;
+  font-size: 26px;
+  color: #2b5fb4;
+}
+#settings p {
+  margin: 0 0 16px;
+  font-size: 20px;
+  color: #444;
+}
+#settings .row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+#settings button {
+  font-size: 20px;
+  padding: 12px 24px;
+}
+#doReset, #yesReset {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+#yesReset, #noReset {
+  display: none;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><span id="q"></span><span id="cnt"></span></div>
+  <canvas id="cv" width="960" height="520"></canvas>
+  <div id="bar">
+    <div class="grp">
+      <button id="tRuler">定規</button>
+      <button id="tComp">コンパス</button>
+      <span id="sub">
+        <button data-k="seg">線分</button>
+        <button data-k="ray">半直線</button>
+        <button data-k="line">直線</button>
+      </span>
+    </div>
+    <div id="mid">
+      <button id="tAns">答える</button>
+      <button id="nextBtn">次の問題</button>
+      <button id="none">交わらない</button>
+    </div>
+    <div class="grp" id="gR">
+      <button id="undo">1つ戻る↩</button>
+      <button id="reset">リセット</button>
+      <button id="back">問題選択</button>
+    </div>
+  </div>
+  <div id="menu">
+    <h2>もんだいをえらぼう</h2>
+    <div id="grid"></div>
+    <button id="openSet">設定</button>
+  </div>
+  <div id="settings">
+    <h2>設定</h2>
+    <p id="setMsg"></p>
+    <div class="row">
+      <button id="doReset">取り組みをリセット</button>
+      <button id="yesReset">消す</button>
+      <button id="noReset">やめる</button>
+    </div>
+    <div class="row">
+      <button id="setBack">もどる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const app = document.getElementById('app');
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const BIG = 5000;
+const KIND = { seg: '線分', ray: '半直線', line: '直線' };
+const KEY = 'kotenSagashiShokyu_v1';
+
+// pts: 最初にある点 / ans: 答えになる2つの線
+//   ['seg'|'ray'|'line', 点, 点]  ... プレイヤーがひく線
+//   ['perp', A, B]        ... 線分ABの垂直二等分線 (作図)
+//   ['angle', O, A, B]    ... ∠AOBの二等分線 (作図)
+//   ['vert', P, E, F]     ... 点Pから直線EFにひいた垂線 (作図)
+// 問1〜問9は同じ図(点)を使う
+const FIG = {
+  A: [260, 90], B: [550, 90], C: [430, 280], D: [550, 280],
+  E: [260, 350], F: [620, 350], G: [700, 350], H: [620, 430]
+};
+
+// ---------- 問題 ----------
+// 問題番号 = パターンごとの開始番号 + そのパターンの中での順番
+//   問1〜6パターン 11001〜 / 問7 12001〜 / 問8 13001〜 / 問9 14001〜
+// 問題をふやすときは、そのパターンの配列(LIST_1 / LIST_7 / LIST_8 / LIST_9)の最後にたす
+// (順番を変えたり、途中に入れたりすると、保存した記録がずれる)
+
+// 問1〜6パターン: 最初の6問 (残りの問題は EXTRA から作って、このあとにつながる)
+const LIST_1 = [
+  { t: '線分 × 線分',
+    pts: FIG,
+    ans: [['seg', 'C', 'H'], ['seg', 'E', 'F']] },
+  { t: '線分 × 直線',
+    pts: FIG,
+    ans: [['seg', 'B', 'F'], ['line', 'C', 'D']] },
+  { t: '直線 × 直線',
+    pts: FIG,
+    ans: [['line', 'B', 'C'], ['line', 'D', 'F']] },
+  { t: '線分 × 半直線',
+    pts: FIG,
+    ans: [['seg', 'A', 'B'], ['ray', 'H', 'D']] },
+  { t: '線分 × 線分',
+    pts: FIG,
+    ans: [['seg', 'D', 'F'], ['seg', 'G', 'H']] },
+  { t: '半直線 × 直線',
+    pts: FIG,
+    ans: [['ray', 'E', 'H'], ['line', 'B', 'C']] }
+];
+
+// 問7〜9 (図は問1〜6と同じ。問題は下の EXTRA_7 / EXTRA_8 / EXTRA_9 から作る)
+const LIST_7 = [];
+const LIST_8 = [];
+const LIST_9 = [];
+
+// 問1〜6パターンの追加問題 (444問)
+// 1問 = 「線の種類 + 点2つ」を2つ。 s=線分 r=半直線 l=直線
+// 例: 'sAD lCF' は 線分AD と 直線CF
+// 問1〜6パターンの7問め以降(11007〜)。ふやすときは、この配列の最後にたす
+const EXTRA = [
+  'lAB lDF', 'lAB lDH', 'lAB lEF', 'lAB lFH', 'lAC lBD', 'lAC lDE',
+  'lAC lDG', 'lAC lEF', 'lAC lEH', 'lAD lBF', 'lAD lBH', 'lAD lCE',
+  'lAD lCF', 'lAD lCG', 'lAD lEF', 'lAD lFH', 'lAD lGH', 'lAE lCD',
+  'lAE lCF', 'lAE lCG', 'lAE lCH', 'lAE lDG', 'lAF lBD', 'lAF lCE',
+  'lAF lDG', 'lAF lGH', 'lAG lCD', 'lAG lCE', 'lAG lDE', 'lAG lDF',
+  'lAG lDH', 'lAG lFH', 'lAH lBD', 'lAH lCE', 'lAH lDG', 'lBC lDE',
+  'lBC lDG', 'lBC lDH', 'lBC lEF', 'lBC lEH', 'lBD lCE', 'lBD lCF',
+  'lBD lCG', 'lBD lCH', 'lBD lEF', 'lBD lEH', 'lBD lFH', 'lBE lCD',
+  'lBE lCF', 'lBE lCG', 'lBE lCH', 'lBE lDF', 'lBE lDG', 'lBE lDH',
+  'lBF lCD', 'lBF lCE', 'lBF lDE', 'lBF lEH', 'lBF lGH', 'lBG lCD',
+  'lBG lCE', 'lBG lDE', 'lBG lFH', 'lBH lCD', 'lBH lCE', 'lBH lDE',
+  'lCD lEF', 'lCD lFH', 'lCE lDF', 'lCE lDG', 'lCE lDH', 'lCE lFH',
+  'lCF lGH', 'lCG lFH', 'lCH lDG', 'lDE lFH', 'lDF lGH', 'lDG lFH',
+  'rAB lDH', 'rAB lFH', 'rAB rFD', 'rAB rHD', 'rAB rHF', 'rAC rDF',
+  'rAC rED', 'rAC rEF', 'rAC rEH', 'rAC rFE', 'rAC rGE', 'rAC rHE',
+  'rAD lBF', 'rAD lBH', 'rAD lCF', 'rAD lEF', 'rAD lGH', 'rAD rBF',
+  'rAD rBH', 'rAD rFB', 'rAD rFG', 'rAD rGE', 'rAD rGH', 'rAD rHB',
+  'rAD rHG', 'rAE lCF', 'rAE lCG', 'rAE lCH', 'rAE rFC', 'rAE rGC',
+  'rAE rGD', 'rAF lDG', 'rAF lGH', 'rAF rBD', 'rAF rEC', 'rAF rGD',
+  'rAF rGH', 'rAF rHG', 'rAG lDF', 'rAG lDH', 'rAG lFH', 'rAG rEC',
+  'rAG rFD', 'rAG rHD', 'rAG rHF', 'rAH rEC', 'rAH rGD', 'rBA lDH',
+  'rBA rEH', 'rBA rFD', 'rBA rHD', 'rBC lDF', 'rBC lDG', 'rBC lEF',
+  'rBC lEH', 'rBC rDE', 'rBC rEF', 'rBC rEH', 'rBC rFD', 'rBC rGE',
+  'rBC rHE', 'rBD lCE', 'rBD lEF', 'rBD rCF', 'rBD rEC', 'rBE lCG',
+  'rBE lDG', 'rBE rDC', 'rBE rFC', 'rBE rGC', 'rBE rHC', 'rBE rHD',
+  'rBF lCE', 'rBF lEH', 'rBF lGH', 'rBF rCD', 'rBF rEC', 'rBF rEH',
+  'rBF rGH', 'rBF rHG', 'rBG lCD', 'rBG lCE', 'rBG lFH', 'rBG rEC',
+  'rBG rHE', 'rBG rHF', 'rBH lDE', 'rBH rEC', 'rBH rED', 'rCA rHB',
+  'rCB rGD', 'rCD lBG', 'rCD lBH', 'rCD rFG', 'rCD rGB', 'rCE lBD',
+  'rCF lAE', 'rCF lBD', 'rCF rGH', 'rCF rHG', 'rCG rHF', 'rDA lCE',
+  'rDB lCG', 'rDB rEC', 'rDE lAC', 'rDF rGH', 'rDF rHG', 'rDG lFH',
+  'rDG rHF', 'rEA lCF', 'rEA lCG', 'rEA rFC', 'rEA rGC', 'rEA rGD',
+  'rEB lCF', 'rEB lCH', 'rEB lDF', 'rEB lDG', 'rEB rFC', 'rEB rGC',
+  'rEB rHD', 'rEC lAF', 'rEC lAG', 'rEC lAH', 'rEC lBG', 'rEC lDF',
+  'rEC rGA', 'rEC rGB', 'rEC rHA', 'rEC rHD', 'rEC rHF', 'rED lFH',
+  'rED rFB', 'rED rGB', 'rED rHF', 'rEF lAC', 'rEF lAD', 'rEH lAC',
+  'rEH lBD', 'rEH lBF', 'rFA lBD', 'rFA lCE', 'rFA lEH', 'rFA lGH',
+  'rFA rGD', 'rFB lCD', 'rFG lAD', 'rGA lDF', 'rGA lDH', 'rGA lFH',
+  'rGA rHD', 'rGA rHF', 'rGB lFH', 'rGB rHF', 'rGC lAE', 'rGC lBE',
+  'rGC rHF', 'rGD lAC', 'rGD lCH', 'rGD lFH', 'rGD rHA', 'rGD rHF',
+  'rGE lAC', 'rGE lBC', 'rGH lAD', 'rGH lAF', 'rGH lBF', 'rHA lCE',
+  'rHB lCD', 'rHC lDG', 'rHD lAG', 'rHE lBC', 'rHE lBD', 'rHF lAB',
+  'rHF lAG', 'rHF lBG', 'rHG lAF', 'rHG lBF', 'rHG lDF', 'sAB lDE',
+  'sAB lDF', 'sAB lDH', 'sAB lEH', 'sAB rFD', 'sAC lDG', 'sAC rGD',
+  'sAC sBE', 'sAD lCE', 'sAD rEC', 'sAD sBC', 'sAD sBE', 'sAD sEF',
+  'sAE lCD', 'sAE lCF', 'sAE lCG', 'sAE lCH', 'sAE lDG', 'sAE rDC',
+  'sAE rFC', 'sAE rGC', 'sAE rGD', 'sAE rHC', 'sAE sBC', 'sAF lBD',
+  'sAF lCE', 'sAF lDG', 'sAF rBD', 'sAF rEC', 'sAF rGD', 'sAF sBC',
+  'sAF sBE', 'sAF sBH', 'sAF sCD', 'sAF sCG', 'sAF sDE', 'sAF sDH',
+  'sAF sGH', 'sAG lCD', 'sAG lCE', 'sAG lDE', 'sAG lDF', 'sAG lDH',
+  'sAG lFH', 'sAG rCD', 'sAG rEC', 'sAG rED', 'sAG rFD', 'sAG rHD',
+  'sAG rHF', 'sAG sBC', 'sAG sBD', 'sAG sBE', 'sAG sBF', 'sAG sBH',
+  'sAH lBD', 'sAH lCE', 'sAH lDG', 'sAH rBD', 'sAH rEC', 'sAH rGD',
+  'sAH sBC', 'sAH sBE', 'sAH sCD', 'sAH sCF', 'sAH sCG', 'sAH sDE',
+  'sAH sEF', 'sAH sEG', 'sBC lDF', 'sBC lDG', 'sBC lDH', 'sBC lGH',
+  'sBC rFD', 'sBC rGD', 'sBC rHD', 'sBD lCE', 'sBD rEC', 'sBE lCD',
+  'sBE lCF', 'sBE lCG', 'sBE lCH', 'sBE lDF', 'sBE lDG', 'sBE lDH',
+  'sBE rDC', 'sBE rFC', 'sBE rFD', 'sBE rGC', 'sBE rGD', 'sBE rHC',
+  'sBE rHD', 'sBE sCD', 'sBF lAD', 'sBF lCE', 'sBF lDE', 'sBF rAD',
+  'sBF rAE', 'sBF rCD', 'sBF rEC', 'sBF rED', 'sBF sCG', 'sBF sDG',
+  'sBG lCD', 'sBG lCE', 'sBG lDE', 'sBG lFH', 'sBG rCD', 'sBG rEC',
+  'sBG rED', 'sBG rHF', 'sBG sCH', 'sBH lAD', 'sBH lCD', 'sBH lCE',
+  'sBH lDE', 'sBH rAD', 'sBH rCD', 'sBH rEC', 'sBH rED', 'sBH sCF',
+  'sBH sCG', 'sBH sDF', 'sBH sDG', 'sCF lBD', 'sCF lDG', 'sCF rBD',
+  'sCF sDE', 'sCF sDH', 'sCG lAD', 'sCG lBD', 'sCG lFH', 'sCG rAD',
+  'sCG rBD', 'sCG rHF', 'sCG sDE', 'sCG sDF', 'sCG sDH', 'sCH lBD',
+  'sCH rBD', 'sCH sDE', 'sCH sEG', 'sDE lAC', 'sDE lBC', 'sDE rAC',
+  'sDE rBC', 'sDG lFH', 'sDG rAB', 'sDG rHF', 'sDH sEF', 'sDH sEG',
+  'sEF lAC', 'sEF lBC', 'sEF lBD', 'sEF rAC', 'sEF rBC', 'sEF rBD',
+  'sEG lAC', 'sEG lAD', 'sEG lBC', 'sEG lBD', 'sEG rAC', 'sEG rAD',
+  'sEG rBC', 'sEG rBD', 'sEH lAC', 'sEH lBC', 'sEH lBD', 'sEH rAC',
+  'sEH rBC', 'sEH rBD', 'sFG lAD', 'sFG rAD', 'sFH lCG', 'sFH rCE',
+  'sGH lAD', 'sGH lAF', 'sGH lBF', 'sGH lCF', 'sGH lDF', 'sGH rAD',
+  'sGH rAF', 'sGH rBF', 'sGH rCD', 'sGH rCF', 'sGH rDF', 'sGH rFB'
+];
+
+const KC = { s: 'seg', r: 'ray', l: 'line' };
+const KJ = { seg: '線分', ray: '半直線', line: '直線' };
+
+EXTRA.forEach(function (code) {
+  const ans = code.split(' ').map(function (w) {
+    return [KC[w[0]], w[1], w[2]];
+  });
+  LIST_1.push({
+    t: KJ[ans[0][0]] + ' × ' + KJ[ans[1][0]],
+    pts: FIG,
+    ans: ans
+  });
+});
+
+// 問7〜9の問題 (各100問)
+// 1問 = 「作図する線」+「相手の線(種類 + 点2つ)」
+//   問7: 'pAB sCD' は 線分ABの垂直二等分線 と 線分CD
+//   問8: 'aOAB sCD' は ∠AOBの二等分線 と 線分CD (Oが頂点)
+//   問9: 'vPAB sCD' は 点Pから直線ABにひいた垂線 と 線分CD
+// 相手の線は s=線分 r=半直線 l=直線。ふやすときは、各配列の最後にたす
+const EXTRA_7 = [
+  'pFH lAC', 'pDG rHA', 'pDH sAH', 'pCE rHC', 'pBC lCD', 'pDF sAH',
+  'pBD lAF', 'pCD rBE', 'pFG sBG', 'pGH rDC', 'pGH sEG', 'pBC lGH',
+  'pCD lAF', 'pDF rAG', 'pFH sCH', 'pCE sEG', 'pDH rDG', 'pFG lAG',
+  'pBD rGB', 'pDG sDH', 'pBC lDH', 'pBD rEA', 'pFG sGH', 'pDG lCH',
+  'pGH rEC', 'pDF sBF', 'pCE lCG', 'pFH rEH', 'pDH sBG', 'pCD lCE',
+  'pGH rAG', 'pFG lDE', 'pDF sEG', 'pBD rCB', 'pFH lAE', 'pDG sBG',
+  'pDH lEH', 'pBC sBF', 'pCE rGD', 'pCD rCF', 'pCE lBE', 'pDF sCF',
+  'pDG lEH', 'pBC rED', 'pBD sBF', 'pFG lCD', 'pGH rBE', 'pCD sAB',
+  'pFH rBG', 'pDH sCH', 'pDF lEH', 'pBC rBD', 'pDG lDE', 'pDH sAG',
+  'pFH rHG', 'pCD sEH', 'pGH lAB', 'pCE lCF', 'pFG rEC', 'pBD sAH',
+  'pGH rHB', 'pBC lDF', 'pBD sBE', 'pDH rBD', 'pDG lCE', 'pFG lAF',
+  'pFH sAH', 'pCE rCA', 'pCD sAH', 'pDF sCH', 'pFG lAB', 'pBC rBH',
+  'pDG lAC', 'pCD sCH', 'pGH rCB', 'pDF rBG', 'pBD lCE', 'pCE sEH',
+  'pDH sCG', 'pFH rAF', 'pGH lEH', 'pDF lDE', 'pCE rBC', 'pDG rCD',
+  'pFG lEH', 'pBD sAD', 'pBC sBE', 'pCD rGA', 'pDH lAC', 'pFH rBC',
+  'pBD sAC', 'pCE lCD', 'pFH lAD', 'pBC sAB', 'pDH rAD', 'pGH sCG',
+  'pDF rCD', 'pCD lAC', 'pFH rBD', 'pBC sBG'
+];
+
+const EXTRA_8 = [
+  'aHBE rEF', 'aFDE sAE', 'aGBE lAH', 'aCEH sDE', 'aACE rCE', 'aEAH lBH',
+  'aBEH lCE', 'aDEH rHC', 'aGAE sBE', 'aCBE rDA', 'aECH lBD', 'aBEF sCG',
+  'aFDH lAH', 'aHEG rFD', 'aDBE sAB', 'aABD rBD', 'aFAH sEH', 'aCAB lAD',
+  'aGCH lDF', 'aDCH rAC', 'aHEF sCG', 'aBEG lCG', 'aABF sBE', 'aEBF rGA',
+  'aHAB rGA', 'aABH lBG', 'aEBH sAH', 'aBAC rEA', 'aGBC lFH', 'aDAC sBC',
+  'aCBH rHF', 'aFDG lBG', 'aEAD sAD', 'aCBD lAH', 'aDBF rGB', 'aGBH sCE',
+  'aHBC rED', 'aBCG lAC', 'aFAB sCG', 'aADE rFE', 'aFBC lBH', 'aDBG sBF',
+  'aBDE sEF', 'aEAB lAC', 'aABE rHC', 'aHAE rCE', 'aGDH sAH', 'aCAD lDG',
+  'aEAC rFD', 'aBCH sCF', 'aFBE lBH', 'aHAF lAG', 'aCAE sAE', 'aGBD rED',
+  'aDCF lAC', 'aAEG rEH', 'aCBG sBG', 'aGAH lCH', 'aEAF rAC', 'aABC sBC',
+  'aBCF rDE', 'aDBC lBC', 'aFCH sCH', 'aHBG lBG', 'aCBF sBG', 'aFGH rEH',
+  'aBAH rDC', 'aDEF lEF', 'aGEH sBH', 'aAEH sDE', 'aEAF rDC', 'aHFG lDE',
+  'aCEF lDE', 'aABG rFD', 'aGEH sEH', 'aHCF lAB', 'aDEG rEH', 'aFBG sDG',
+  'aEAC sAG', 'aBAE rHA', 'aGAH lCF', 'aBAF lCF', 'aAEF rHE', 'aHDG sDG',
+  'aEAB lCG', 'aCDH rHG', 'aFAE sDE', 'aDAB lAB', 'aDGH rAF', 'aAEF sBE',
+  'aFAG rCD', 'aBAG lEF', 'aGBD sBH', 'aCAG rDA', 'aHAG lCE', 'aEAD sAC',
+  'aCEG rED', 'aDAH lEH', 'aEBH sCH', 'aHCG sBF'
+];
+
+const EXTRA_9 = [
+  'vCAD rHA', 'vEAF lAG', 'vHDE sAG', 'vDAB rEC', 'vACE lEH', 'vBEH sEH',
+  'vFAC rBD', 'vGBH lAF', 'vDGH sAF', 'vABE lCD', 'vHAF sFG', 'vCDH rGA',
+  'vECF rAB', 'vFCE lAD', 'vGAE sCE', 'vBDF lAH', 'vECG rHA', 'vBCD sEH',
+  'vAGH lEF', 'vGAH rBF', 'vCGH sDE', 'vFDE rGB', 'vHAD lCD', 'vDBE sAF',
+  'vFBE rBC', 'vEAG lCH', 'vDEH sBF', 'vHBE rCF', 'vBDH lCH', 'vAEF sEF',
+  'vCBF rBF', 'vGEH lCD', 'vACD sEG', 'vFEH rGH', 'vCBD lDE', 'vEDF sAF',
+  'vBAC sAF', 'vGBC rBA', 'vDAH lCE', 'vHDG rGB', 'vEAB lCF', 'vHCD sCF',
+  'vBAD rFD', 'vDEF sEH', 'vGAC lAD', 'vCDF rHD', 'vFBD lAH', 'vABC sBF',
+  'vCAB sEH', 'vGDH lBH', 'vHAE rBF', 'vDAC sAH', 'vFCH lBH', 'vEFH rHF',
+  'vBCH rAD', 'vABD lDF', 'vECH sAD', 'vGCE rAB', 'vFAE lAE', 'vDCH sBF',
+  'vHCF rDF', 'vCBG lAG', 'vAFH sBG', 'vBDG lAD', 'vFCD rBH', 'vADE sEF',
+  'vCAG rBE', 'vDBC lAF', 'vEBD sDG', 'vGFH rFA', 'vBAE lAD', 'vHAB sFG',
+  'vADE rBC', 'vEDH lBF', 'vCAE sAH', 'vDBG lBG', 'vFBG rDG', 'vGAB lCD',
+  'vBCE sCG', 'vHCG sFG', 'vAFH rHD', 'vHBC sCE', 'vBFH rEA', 'vDAE lAC',
+  'vEBC lBC', 'vGBF rFH', 'vCBE sEG', 'vFAB lBH', 'vHBD rBC', 'vABD sBF',
+  'vBAG rFE', 'vGDE lCD', 'vDFH sBG', 'vFBC rEB', 'vEAC lBD', 'vCEH sAH',
+  'vABC rFG', 'vDFH sAE', 'vBCF lCH', 'vGCD lAB'
+];
+
+const MAKE = { p: 'perp', a: 'angle', v: 'vert' };
+const MAKE_NAME = { p: '垂直二等分線', a: '角の二等分線', v: '垂線' };
+
+function addMake(list, codes) {
+  codes.forEach(function (code) {
+    const w = code.split(' ');
+    const first = [MAKE[w[0][0]]].concat(w[0].slice(1).split(''));
+    const second = [KC[w[1][0]], w[1][1], w[1][2]];
+    list.push({
+      t: MAKE_NAME[w[0][0]] + ' × ' + KJ[second[0]],
+      pts: FIG,
+      ans: [first, second]
+    });
+  });
+}
+
+addMake(LIST_7, EXTRA_7);
+addMake(LIST_8, EXTRA_8);
+addMake(LIST_9, EXTRA_9);
+
+// 問題選択のパターン (base = 問題番号の開始番号。番号は base + 配列の順番)
+// 1つのパターンに入れられる問題は1000問まで(番号が重ならないため)
+const GROUPS = [
+  { name: 'まっすぐな線', base: 11001, list: LIST_1, fixedCount: 6 },
+  { name: '垂直二等分線', base: 12001, list: LIST_7 },
+  { name: '角の二等分線', base: 13001, list: LIST_8 },
+  { name: '垂線', base: 14001, list: LIST_9 }
+];
+
+const PROBS = [];
+const BYID = {};
+GROUPS.forEach(function (g) {
+  g.ids = [];
+  g.list.forEach(function (p, i) {
+    p.id = g.base + i;
+    // 線の種類の組み合わせ (同じ組み合わせを続けて出さないために使う)
+    p.c = p.ans.map(function (a) { return a[0]; }).sort().join('+');
+    g.ids.push(p.id);
+    BYID[p.id] = p;
+    PROBS.push(p);
+  });
+  // 最初から順番に出す問題 (問1〜6の最初の6問)
+  g.fixed = g.ids.slice(0, g.fixedCount || 0);
+});
+
+let res = loadRes();
+let idx = 0, P, pts, T, mine, circles, miss, solved, lastR, hist;
+let tool = null, rk = null, pick = null, cc = null, cr = 0, msg = '', mark = null;
+let fixedMode = false;
+let curGroup = null, lastCombo = null, lastBase = null;
+
+function loadRes() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY)) || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveRes() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(res));
+  } catch (e) {}
+}
+
+// ---------- 計算 ----------
+function trueRange(o) {
+  if (o.k === 'seg') return [0, 1];
+  if (o.k === 'ray') return [0, BIG];
+  return [-BIG, BIG];
+}
+
+function cross(o1, o2) {
+  const r1 = trueRange(o1), r2 = trueRange(o2);
+  const dx1 = o1.q[0] - o1.p[0], dy1 = o1.q[1] - o1.p[1];
+  const dx2 = o2.q[0] - o2.p[0], dy2 = o2.q[1] - o2.p[1];
+  const den = dx1 * dy2 - dy1 * dx2;
+  if (Math.abs(den) < 1e-9) return null;
+  const ex = o2.p[0] - o1.p[0], ey = o2.p[1] - o1.p[1];
+  const t = (ex * dy2 - ey * dx2) / den;
+  const u = (ex * dy1 - ey * dx1) / den;
+  const e = 1e-6;
+  if (t < r1[0] - e || t > r1[1] + e || u < r2[0] - e || u > r2[1] + e) return null;
+  return [o1.p[0] + t * dx1, o1.p[1] + t * dy1];
+}
+
+function dist(a, b) {
+  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+}
+
+function unit(a, b) {
+  const d = dist(a, b);
+  return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+}
+
+// 最初にある点
+function ptList() {
+  return Object.keys(pts).map(function (l) {
+    return { l: l, xy: pts[l] };
+  });
+}
+
+// 作図でできる点 (円と円、円と線の交点)
+function cPoints() {
+  const out = [];
+  function add(p) {
+    if (p[0] < 0 || p[0] > 960 || p[1] < 0 || p[1] > 520) return;
+    const dup = out.concat(ptList().map(function (b) { return b.xy; }));
+    if (dup.some(function (q) { return dist(q, p) < 3; })) return;
+    out.push(p);
+  }
+  for (let i = 0; i < circles.length; i++) {
+    const a = circles[i];
+    for (let j = i + 1; j < circles.length; j++) {
+      const b = circles[j];
+      const d = dist(a.c, b.c);
+      if (d < 1e-6 || d > a.r + b.r || d < Math.abs(a.r - b.r)) continue;
+      const s = (a.r * a.r - b.r * b.r + d * d) / (2 * d);
+      const h = Math.sqrt(Math.max(0, a.r * a.r - s * s));
+      const dx = (b.c[0] - a.c[0]) / d, dy = (b.c[1] - a.c[1]) / d;
+      const mx = a.c[0] + s * dx, my = a.c[1] + s * dy;
+      add([mx - h * dy, my + h * dx]);
+      add([mx + h * dy, my - h * dx]);
+    }
+    mine.forEach(function (m) {
+      const dx = m.q[0] - m.p[0], dy = m.q[1] - m.p[1];
+      const fx = m.p[0] - a.c[0], fy = m.p[1] - a.c[1];
+      const A = dx * dx + dy * dy;
+      const B = 2 * (dx * fx + dy * fy);
+      const C = fx * fx + fy * fy - a.r * a.r;
+      const disc = B * B - 4 * A * C;
+      if (disc < 0) return;
+      const rg = trueRange(m);
+      [(-B - Math.sqrt(disc)) / (2 * A), (-B + Math.sqrt(disc)) / (2 * A)].forEach(function (t) {
+        if (t >= rg[0] - 1e-6 && t <= rg[1] + 1e-6) {
+          add([m.p[0] + t * dx, m.p[1] + t * dy]);
+        }
+      });
+    });
+  }
+  return out.map(function (xy) {
+    return { l: '', xy: xy };
+  });
+}
+
+function allPts() {
+  return ptList().concat(cPoints());
+}
+
+function nearPoint(x, y) {
+  const near = function (pt) {
+    return dist(pt.xy, [x, y]) < 20;
+  };
+  return ptList().find(near) || cPoints().find(near);
+}
+
+// ---------- 答えになる線 ----------
+function makeTarget(x) {
+  const k = x[0];
+  if (k === 'perp') {
+    const A = pts[x[1]], B = pts[x[2]];
+    const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    const u = unit(A, B);
+    return {
+      geo: true,
+      d: '線分' + x[1] + x[2] + 'の垂直二等分線',
+      obj: { k: 'line', p: M, q: [M[0] - u[1] * 50, M[1] + u[0] * 50] }
+    };
+  }
+  if (k === 'angle') {
+    const O = pts[x[1]];
+    const ua = unit(O, pts[x[2]]), ub = unit(O, pts[x[3]]);
+    return {
+      geo: true,
+      d: '∠' + x[2] + x[1] + x[3] + 'の二等分線',
+      obj: { k: 'ray', p: O, q: [O[0] + (ua[0] + ub[0]) * 50, O[1] + (ua[1] + ub[1]) * 50] }
+    };
+  }
+  if (k === 'vert') {
+    const Q = pts[x[1]], E = pts[x[2]];
+    const u = unit(E, pts[x[3]]);
+    const s = (Q[0] - E[0]) * u[0] + (Q[1] - E[1]) * u[1];
+    return {
+      geo: true,
+      d: '点' + x[1] + 'から直線' + x[2] + x[3] + 'にひいた垂線',
+      obj: { k: 'line', p: Q, q: [E[0] + u[0] * s, E[1] + u[1] * s] }
+    };
+  }
+  return {
+    geo: false,
+    spec: x,
+    d: KIND[k] + x[1] + x[2],
+    obj: { k: k, p: pts[x[1]], q: pts[x[2]] }
+  };
+}
+
+// 点mの線から、点xyまでのきょり
+function offLine(m, xy) {
+  const dx = m.q[0] - m.p[0], dy = m.q[1] - m.p[1];
+  return Math.abs((xy[0] - m.p[0]) * dy - (xy[1] - m.p[1]) * dx) / Math.hypot(dx, dy);
+}
+
+// 点の名前で決まる線を、プレイヤーがひいているか
+// (B・F・Hのように一直線上に3点あるときは、どの2点でひいても同じ線とみなす)
+function drawn(spec) {
+  const sp = pts[spec[1]], sq = pts[spec[2]];
+  return mine.find(function (m) {
+    if (m.k !== spec[0]) return false;
+    if (m.k === 'seg') {
+      return (dist(m.p, sp) < 1 && dist(m.q, sq) < 1) ||
+        (dist(m.p, sq) < 1 && dist(m.q, sp) < 1);
+    }
+    if (m.k === 'ray') {
+      return dist(m.p, sp) < 1 && offLine(m, sq) < 1 &&
+        (sq[0] - sp[0]) * (m.q[0] - m.p[0]) + (sq[1] - sp[1]) * (m.q[1] - m.p[1]) > 0;
+    }
+    return offLine(m, sp) < 1 && offLine(m, sq) < 1;
+  });
+}
+
+// 作図の線が、正しい線と重なっているか
+function sameLine(m, g) {
+  if (m.k !== g.k) return false;
+  const dx = m.q[0] - m.p[0], dy = m.q[1] - m.p[1];
+  const L = Math.hypot(dx, dy);
+  if (L < 1) return false;
+  if (m.k === 'ray') {
+    const gx = g.q[0] - g.p[0], gy = g.q[1] - g.p[1];
+    return dist(m.p, g.p) < 6 && (dx * gx + dy * gy) / (L * Math.hypot(gx, gy)) > 0.9995;
+  }
+  const off = function (pt) {
+    return Math.abs((pt[0] - m.p[0]) * dy - (pt[1] - m.p[1]) * dx) / L;
+  };
+  return off(g.p) < 6 && off(g.q) < 6;
+}
+
+function present(t) {
+  if (t.geo) {
+    return !!mine.find(function (m) { return sameLine(m, t.obj); });
+  }
+  return !!drawn(t.spec);
+}
+
+// ---------- 描画 ----------
+function line(o, t0, t1, color) {
+  ctx.beginPath();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.moveTo(o.p[0] + t0 * (o.q[0] - o.p[0]), o.p[1] + t0 * (o.q[1] - o.p[1]));
+  ctx.lineTo(o.p[0] + t1 * (o.q[0] - o.p[0]), o.p[1] + t1 * (o.q[1] - o.p[1]));
+  ctx.stroke();
+}
+
+// 地図の道(問1〜6の図)。長方形の外側は切り取って、枠の中だけに見せる
+function drawRoads() {
+  const roads = [
+    ['A', 'E', -5, 5],
+    ['A', 'B', -5, 5],
+    ['E', 'G', -5, 5],
+    ['F', 'H', 0, 10],
+    ['B', 'D', 0, 10],
+    ['C', 'D', 0, 1],
+    ['C', [FIG.C[0], FIG.C[1] - 100], 0, 10],
+    ['D', 'F', 0, 1],
+    ['G', 'H', 0, 1]
+  ];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(220, 50, 520, 420);
+  ctx.clip();
+  ctx.lineCap = 'butt';
+  [['#9aa0a8', 20], ['#eceef0', 16]].forEach(function (st) {
+    ctx.strokeStyle = st[0];
+    ctx.lineWidth = st[1];
+    roads.forEach(function (r) {
+      const p = FIG[r[0]];
+      const q = (typeof r[1] === 'string') ? FIG[r[1]] : r[1];
+      ctx.beginPath();
+      ctx.moveTo(p[0] + r[2] * (q[0] - p[0]), p[1] + r[2] * (q[1] - p[1]));
+      ctx.lineTo(p[0] + r[3] * (q[0] - p[0]), p[1] + r[3] * (q[1] - p[1]));
+      ctx.stroke();
+    });
+    // 点Cの角のすき間をうめる
+    ctx.fillStyle = st[0];
+    ctx.fillRect(FIG.C[0] - st[1] / 2, FIG.C[1] - st[1] / 2, st[1], st[1]);
+  });
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, 960, 520);
+  // 地図に見立てる長方形(問1〜6の図。8点すべてを内側に含む)
+  if (pts === FIG) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.03)';
+    ctx.fillRect(220, 50, 520, 420);
+    drawRoads();
+    ctx.strokeStyle = '#8a8f98';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(220, 50, 520, 420);
+  }
+  ctx.font = 'bold 22px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  circles.forEach(function (c) {
+    ctx.beginPath();
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = '#27ae60';
+    ctx.lineWidth = 2;
+    ctx.arc(c.c[0], c.c[1], c.r, 0, 7);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+  if (cc) {
+    ctx.beginPath();
+    ctx.strokeStyle = '#27ae60';
+    ctx.lineWidth = 2;
+    ctx.arc(cc[0], cc[1], cr, 0, 7);
+    ctx.stroke();
+  }
+  // 問1〜6では、ひいた線は地図(長方形)の中だけに見せる
+  ctx.save();
+  if (pts === FIG) {
+    ctx.beginPath();
+    ctx.rect(220, 50, 520, 420);
+    ctx.clip();
+  }
+  mine.forEach(function (m, i) {
+    const r = trueRange(m);
+    line(m, r[0], r[1], i === mine.length - 1 ? '#e67e22' : '#2b5fb4');
+  });
+  ctx.restore();
+  ptList().forEach(function (pt) {
+    ctx.beginPath();
+    ctx.fillStyle = '#222';
+    ctx.arc(pt.xy[0], pt.xy[1], 5, 0, 7);
+    ctx.fill();
+    ctx.fillText(pt.l, pt.xy[0] + 14, pt.xy[1] - 14);
+  });
+  cPoints().forEach(function (pt) {
+    ctx.beginPath();
+    ctx.fillStyle = '#27ae60';
+    ctx.arc(pt.xy[0], pt.xy[1], 4, 0, 7);
+    ctx.fill();
+  });
+  if (pick) {
+    ctx.beginPath();
+    ctx.strokeStyle = '#e67e22';
+    ctx.lineWidth = 3;
+    ctx.arc(pick.xy[0], pick.xy[1], 12, 0, 7);
+    ctx.stroke();
+  }
+  if (mark) {
+    ctx.beginPath();
+    ctx.strokeStyle = '#27ae60';
+    ctx.lineWidth = 4;
+    ctx.arc(mark[0], mark[1], 16, 0, 7);
+    ctx.stroke();
+  }
+  ctx.fillStyle = solved ? '#1e8449' : '#555';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText(msg, 480, 498);
+}
+
+// ---------- 画面の切り替え ----------
+function clearCount(ids) {
+  return ids.filter(function (id) { return res[id]; }).length;
+}
+
+function buildMenu() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  let total = 0;
+  GROUPS.forEach(function (g) {
+    const b = document.createElement('button');
+    const n = clearCount(g.ids);
+    const all = (n === g.ids.length);
+    const perfect = g.ids.every(function (id) { return res[id] === 'perfect'; });
+    total += n;
+    b.className = 'pb' + (perfect ? ' perfect' : (all ? ' ok' : ''));
+    const sub = (g.ids.length > 1) ? 'クリア ' + n + ' / ' + g.ids.length : BYID[g.ids[0]].t;
+    b.innerHTML = g.name + (perfect ? ' ★' : (all ? ' ✓' : '')) +
+      '<small>' + sub + '</small>';
+    b.onclick = function () { startGroup(g); };
+    grid.appendChild(b);
+  });
+  document.getElementById('q').textContent = '交点をさがせ！（初級）';
+  document.getElementById('cnt').textContent = 'クリア ' + total + ' / ' + PROBS.length;
+}
+
+function showMenu() {
+  buildMenu();
+  document.getElementById('menu').style.display = 'flex';
+}
+
+function updateCnt() {
+  const el = document.getElementById('cnt');
+  if (curGroup && curGroup.ids.length > 1) {
+    el.textContent = 'クリア ' + clearCount(curGroup.ids) + ' / ' + curGroup.ids.length;
+  } else {
+    el.textContent = curGroup ? curGroup.name : '';
+  }
+}
+
+function load(i) {
+  idx = i;
+  P = BYID[i];
+  lastCombo = P.c;
+  lastBase = P.ans[0].join('');
+  pts = P.pts;
+  T = P.ans.map(makeTarget);
+  mine = [];
+  circles = [];
+  hist = [];
+  lastR = null;
+  pick = null;
+  cc = null;
+  mark = null;
+  miss = 0;
+  solved = false;
+  msg = '定規で2点を選んで、線をひこう';
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('q').textContent = T[0].d + 'と' + T[1].d + 'の交点はどこ？';
+  updateCnt();
+  document.getElementById('none').disabled = false;
+  document.getElementById('nextBtn').style.display = 'none';
+  document.getElementById('tAns').style.display = 'block';
+  document.getElementById('undo').disabled = false;
+  document.getElementById('reset').disabled = false;
+  rk = null;
+  fixedMode = false;
+  document.querySelectorAll('#sub button').forEach(function (x) {
+    x.classList.remove('on');
+  });
+  setTool(null);
+}
+
+// ---------- 答え合わせ ----------
+function solve(pt) {
+  solved = true;
+  mark = pt;
+  if (miss === 0) {
+    res[idx] = 'perfect';
+  } else if (res[idx] !== 'perfect') {
+    res[idx] = 'ok';
+  }
+  saveRes();
+  updateCnt();
+  const nx = (curGroup && curGroup.ids.length > 1) ? '「次の問題」へ進もう' : '「問題選択」にもどろう';
+  msg = pt ? 'せいかい！' + nx : 'せいかい！この2つは交わらないよ';
+  document.getElementById('none').disabled = true;
+  document.getElementById('undo').disabled = true;
+  document.getElementById('reset').disabled = true;
+  if (curGroup && curGroup.ids.length > 1) {
+    document.getElementById('tAns').style.display = 'none';
+    document.getElementById('nextBtn').style.display = 'block';
+  }
+  draw();
+}
+
+function wrong(text) {
+  miss++;
+  msg = text;
+  draw();
+}
+
+function answerTap(x, y) {
+  const tap = [x, y];
+  const tp = cross(T[0].obj, T[1].obj);
+  if (tp && dist(tp, tap) < 16) {
+    const lack = !present(T[0]) ? T[0] : (!present(T[1]) ? T[1] : null);
+    if (lack) {
+      msg = '先に「' + lack.d + '」をひこう';
+      draw();
+    } else {
+      solve(tp);
+    }
+    return;
+  }
+  for (let i = 0; i < mine.length; i++) {
+    for (let j = i + 1; j < mine.length; j++) {
+      const c = cross(mine[i], mine[j]);
+      if (c && dist(c, tap) < 16) {
+        wrong('ちがうよ。問題の線を、種類と点に気をつけてひこう');
+        return;
+      }
+    }
+  }
+  msg = 'ひいた線が交わっているところをタップしてね';
+  draw();
+}
+
+// ---------- 操作 ----------
+function pos(e) {
+  const r = cv.getBoundingClientRect();
+  return [(e.clientX - r.left) * 960 / r.width, (e.clientY - r.top) * 520 / r.height];
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (solved) return;
+  const xy = pos(e), x = xy[0], y = xy[1];
+  const pt = nearPoint(x, y);
+  if (tool === 'ans') {
+    answerTap(x, y);
+  } else if (tool === 'ruler') {
+    if (!rk) {
+      msg = '線の種類（線分・半直線・直線）を選んでね';
+    } else if (!pt) {
+      msg = pick ? 'つぎの点をタップしてね（点のそばをタップしよう）' : '線の両はしになる点を、2つタップしてね';
+    } else if (!pick) {
+      pick = pt;
+      msg = 'つぎの点をタップしてね';
+    } else if (dist(pt.xy, pick.xy) > 3) {
+      mine.push({ k: rk, a: pick.l, b: pt.l, p: pick.xy, q: pt.xy });
+      hist.push('l');
+      msg = KIND[rk] + 'をひいたよ';
+      pick = null;
+    }
+    draw();
+  } else if (tool === 'comp') {
+    if (!pt) {
+      msg = '中心にする点をタップしてね';
+    } else if (fixedMode) {
+      if (!lastR) {
+        msg = '先に「コンパス」で円をかいて、半径を決めよう';
+      } else {
+        circles.push({ c: pt.xy, r: lastR });
+        hist.push('c');
+        msg = '同じ半径の円をかいたよ';
+      }
+    } else {
+      cc = pt.xy;
+      cr = 0;
+      cv.setPointerCapture(e.pointerId);
+      msg = 'ドラッグして円をかこう';
+    }
+    draw();
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!cc) return;
+  let r = dist(cc, pos(e));
+  let snap = null, best = 18;
+  const cands = allPts().map(function (pt) {
+    return dist(cc, pt.xy);
+  }).concat(circles.map(function (c) {
+    return c.r;
+  }));
+  cands.forEach(function (v) {
+    if (v > 1 && Math.abs(v - r) < best) {
+      best = Math.abs(v - r);
+      snap = v;
+    }
+  });
+  if (snap) r = snap;
+  cr = r;
+  draw();
+});
+
+cv.addEventListener('pointerup', function () {
+  if (!cc) return;
+  if (cr > 8) {
+    circles.push({ c: cc, r: cr });
+    hist.push('c');
+    lastR = cr;
+  }
+  cc = null;
+  msg = '円をかいたよ';
+  draw();
+});
+
+function setTool(t) {
+  tool = t;
+  pick = null;
+  cc = null;
+  document.getElementById('tAns').classList.toggle('on', t === 'ans');
+  document.getElementById('tRuler').classList.toggle('on', t === 'ruler');
+  document.getElementById('tComp').classList.toggle('on', t === 'comp');
+  document.getElementById('sub').style.display = (t === 'ruler') ? 'flex' : 'none';
+  document.getElementById('none').style.display = (t === 'ans') ? 'block' : 'none';
+  document.getElementById('tComp').innerHTML = fixedMode ? 'コンパス<br>(固定)' : 'コンパス';
+  // 問1〜6(定規だけで解く図)ではコンパスボタンを出さない
+  document.getElementById('tComp').style.display = (P.id < GROUPS[1].base) ? 'none' : '';
+  draw();
+}
+
+document.getElementById('tAns').onclick = function () { setTool('ans'); };
+document.getElementById('tRuler').onclick = function () { setTool('ruler'); };
+document.getElementById('tComp').onclick = function () {
+  if (tool === 'comp') fixedMode = !fixedMode;
+  setTool('comp');
+};
+
+document.querySelectorAll('#sub button').forEach(function (b) {
+  b.onclick = function () {
+    rk = b.dataset.k;
+    document.querySelectorAll('#sub button').forEach(function (x) {
+      x.classList.toggle('on', x === b);
+    });
+  };
+});
+
+document.getElementById('none').onclick = function () {
+  if (solved) return;
+  if (!present(T[0]) || !present(T[1])) {
+    msg = '先に2本の線をひいてから答えよう';
+    draw();
+  } else if (!cross(T[0].obj, T[1].obj)) {
+    solve(null);
+  } else {
+    wrong('交わる点があるよ。「答える」で交点をタップしてみよう');
+  }
+};
+
+document.getElementById('undo').onclick = function () {
+  if (solved || hist.length === 0) return;
+  if (hist.pop() === 'l') {
+    mine.pop();
+  } else {
+    circles.pop();
+    lastR = circles.length ? circles[circles.length - 1].r : null;
+  }
+  pick = null;
+  cc = null;
+  msg = '1つ戻したよ';
+  draw();
+};
+
+document.getElementById('reset').onclick = function () {
+  if (solved) return;
+  mine = [];
+  circles = [];
+  hist = [];
+  lastR = null;
+  pick = null;
+  cc = null;
+  mark = null;
+  msg = '図をもとにもどしたよ';
+  draw();
+};
+
+document.getElementById('back').onclick = showMenu;
+
+// ---------- 問題のえらびかた ----------
+// 問1〜6は順番どおり。そのあとは、まだクリアしていない問題からランダムに出す。
+// 直前の問題と同じ組み合わせ(線の種類)は続けない
+function pickNext(g) {
+  const fixed = g.fixed || [];
+  for (let i = 0; i < fixed.length; i++) {
+    if (!res[fixed[i]]) return fixed[i];
+  }
+  let pool = g.ids.filter(function (id) { return !res[id]; });
+  if (pool.length === 0) {
+    pool = g.ids.filter(function (id) { return id !== idx; });
+  }
+  const num = {};
+  pool.forEach(function (id) {
+    num[BYID[id].c] = (num[BYID[id].c] || 0) + 1;
+  });
+  // のこりの半分より多い組み合わせは、いま出さないと最後に続いてしまう
+  const forced = Object.keys(num).find(function (c) {
+    return c !== lastCombo && num[c] * 2 > pool.length;
+  });
+  let cand = pool.filter(function (id) {
+    const c = BYID[id].c;
+    return forced ? c === forced : c !== lastCombo;
+  });
+  if (cand.length === 0) cand = pool;
+  // 作図の問題(問7〜9)は、同じ作図の線が続かないようにして、のこりの多い線から出す
+  const mk = function (id) {
+    const a = BYID[id].ans[0];
+    return (['perp', 'angle', 'vert'].indexOf(a[0]) >= 0) ? a.join('') : null;
+  };
+  if (cand.every(function (id) { return mk(id) !== null; })) {
+    const cnt = {};
+    pool.forEach(function (id) {
+      cnt[mk(id)] = (cnt[mk(id)] || 0) + 1;
+    });
+    let c2 = cand.filter(function (id) { return mk(id) !== lastBase; });
+    if (c2.length === 0) c2 = cand;
+    const top = Math.max.apply(null, c2.map(function (id) { return cnt[mk(id)]; }));
+    cand = c2.filter(function (id) { return cnt[mk(id)] === top; });
+  }
+  return cand[Math.floor(Math.random() * cand.length)];
+}
+
+function startGroup(g) {
+  curGroup = g;
+  load(g.ids.length === 1 ? g.ids[0] : pickNext(g));
+}
+
+document.getElementById('nextBtn').onclick = function () {
+  load(pickNext(curGroup));
+};
+
+// ---------- 設定 ----------
+function setReset(state) {
+  const msgs = {
+    idle: 'クリアの記録をすべて消して、はじめからにもどします',
+    ask: '本当に記録を消しますか？（元にもどせません）',
+    done: 'リセットしました'
+  };
+  const ask = (state === 'ask');
+  document.getElementById('setMsg').textContent = msgs[state];
+  document.getElementById('doReset').style.display = ask ? 'none' : 'block';
+  document.getElementById('yesReset').style.display = ask ? 'block' : 'none';
+  document.getElementById('noReset').style.display = ask ? 'block' : 'none';
+}
+
+document.getElementById('openSet').onclick = function () {
+  setReset('idle');
+  document.getElementById('settings').style.display = 'flex';
+};
+
+document.getElementById('doReset').onclick = function () {
+  setReset('ask');
+};
+
+document.getElementById('noReset').onclick = function () {
+  setReset('idle');
+};
+
+document.getElementById('yesReset').onclick = function () {
+  res = {};
+  try {
+    localStorage.removeItem(KEY);
+  } catch (e) {}
+  setReset('done');
+  buildMenu();
+};
+
+document.getElementById('setBack').onclick = function () {
+  document.getElementById('settings').style.display = 'none';
+  buildMenu();
+};
+
+// ---------- 画面サイズに合わせて拡大・縮小 ----------
+function fit() {
+  const s = Math.min(window.innerWidth / 960, (window.innerHeight - 24) / 640);
+  app.style.transform = 'translateX(-50%) scale(' + s + ')';
+}
+window.addEventListener('resize', fit);
+
+fit();
+load(GROUPS[0].ids[0]);
+showMenu();
+</script>
+</body>
+</html>
