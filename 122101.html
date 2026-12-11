@@ -2468,6 +2468,32 @@
                 return;
             }
 
+            // 問題選択画面では矢印キーで問題セルのフォーカスを移動する
+            if (visibleScreen.id === 'screen-mondai' &&
+                ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                const cells = Array.from(document.querySelectorAll('#mondai-grid-wrap .grid-cell'));
+                const currentIndex = cells.indexOf(document.activeElement);
+                if (currentIndex >= 0) {
+                    e.preventDefault();
+                    const columns = 9;
+                    const offsets = {
+                        ArrowUp: -columns,
+                        ArrowDown: columns,
+                        ArrowLeft: -1,
+                        ArrowRight: 1
+                    };
+                    const nextIndex = currentIndex + offsets[e.key];
+                    const nextCell = cells[nextIndex];
+
+                    // 未解放の問題には移動せず、解放済みの問題だけを選択可能にする
+                    if (nextCell && !nextCell.disabled) {
+                        nextCell.focus();
+                        nextCell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }
+                }
+                return;
+            }
+
             // 問題選択モードの解答中はBackspaceで入力内容を削除する
             if (e.key === 'Backspace' &&
                 visibleScreen.id === 'screen-kentei' &&
