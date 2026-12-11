@@ -842,6 +842,11 @@
             transition: all 0.15s;
         }
 
+        .start-menu-btn:focus-visible {
+            outline: 4px solid #ffbf47;
+            outline-offset: 4px;
+        }
+
         .start-menu-btn:active {
             transform: scale(0.97);
         }
@@ -2427,29 +2432,61 @@
             }
         }
 
-        // 検定画面のEnter操作と、問題選択モードのBackspace操作を画面全体で処理
-        document.addEventListener('keydown', (e) => {
-            const kenteiScreen = document.getElementById('screen-kentei');
-            const isKenteiVisible = kenteiScreen && kenteiScreen.style.display !== 'none';
-            if (!isKenteiVisible) return;
+        // 開始画面のメニュー選択と、各画面から開始画面へ戻る操作を処理
+        function focusStartMenu(index = 0) {
+            const buttons = Array.from(document.querySelectorAll('#screen-start .start-menu-btn'));
+            if (!buttons.length) return;
+            const safeIndex = Math.max(0, Math.min(index, buttons.length - 1));
+            buttons[safeIndex].focus();
+        }
 
-            // Enterはフォーカス位置に関係なく、開始・判定・次の問題へ進む操作に統一
-            if (e.key === 'Enter') {
+        document.addEventListener('keydown', (e) => {
+            const visibleScreen = Array.from(document.querySelectorAll('.app-screen'))
+                .find(screen => screen.style.display !== 'none');
+            if (!visibleScreen) return;
+
+            // 開始画面では上下キーでメニューを移動（初期選択は「問題選択」）
+            if (visibleScreen.id === 'screen-start') {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    const buttons = Array.from(document.querySelectorAll('#screen-start .start-menu-btn'));
+                    if (!buttons.length) return;
+                    e.preventDefault();
+                    const currentIndex = buttons.indexOf(document.activeElement);
+                    const baseIndex = currentIndex >= 0 ? currentIndex : 0;
+                    const direction = e.key === 'ArrowDown' ? 1 : -1;
+                    const nextIndex = (baseIndex + direction + buttons.length) % buttons.length;
+                    focusStartMenu(nextIndex);
+                }
+                // Enterはフォーカス中のボタン本来のクリック動作に任せる
+                return;
+            }
+
+            // 各サブ画面のBackspaceで開始画面へ戻る
+            if (e.key === 'Backspace' &&
+                ['screen-mondai', 'screen-kentei', 'screen-kiroku', 'screen-settei'].includes(visibleScreen.id)) {
+                // 検定画面の解答欄では、既存の文字削除処理を優先する
+                if (visibleScreen.id === 'screen-kentei' && e.defaultPrevented) return;
+                e.preventDefault();
+                if (visibleScreen.id === 'screen-kentei' && practiceMode) {
+                    exitPracticeMode();
+                }
+                showScreen('screen-start');
+                return;
+            }
+
+            // 検定画面のEnterはフォーカス位置に関係なく、開始・判定・次の問題へ進む
+            if (visibleScreen.id === 'screen-kentei' && e.key === 'Enter') {
                 e.preventDefault();
                 if (!gameStarted || isCompleted) {
                     handleAction();
                 } else if (actionBtn && !actionBtn.disabled) {
                     handleAction();
                 }
-                return;
-            }
-
-            // 解答入力中のBackspaceは文字削除を優先し、正解後のみ一覧へ戻す
-            if (e.key === 'Backspace' && practiceMode && isCompleted) {
-                e.preventDefault();
-                goBackFromKentei();
             }
         });
+
+        // ページを開いた直後は「問題選択」ボタンを選択状態にする
+        focusStartMenu(0);
 
         /* --- テキストブロックを作成する関数 --- */
         function createTextBlock(containerEl, initialValue = "") {
@@ -2741,6 +2778,9 @@
             const target = document.getElementById(screenId);
             if (target) {
                 target.style.display = 'flex';
+                if (screenId === 'screen-start') {
+                    focusStartMenu(0);
+                }
             }
         }
 
