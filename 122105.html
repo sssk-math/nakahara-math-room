@@ -1355,8 +1355,25 @@
         const tooltip = document.getElementById('number-tooltip');
         const errorDisplay = document.getElementById('error-display');
         let isConfirmed = false;
+        const STUDENT_NUMBER_KEY = 'student_number';
 
-        function updateMathJax(elements) {
+                /* --- 保存済みの生徒番号を復元する --- */
+        function restoreStudentNumber() {
+            if (!numberField) return;
+            try {
+                const savedNumber = localStorage.getItem(STUDENT_NUMBER_KEY);
+                if (savedNumber && /^(9999|[1-3][1-5](0[1-9]|[1-2][0-9]|3[0-5]))$/.test(savedNumber)) {
+                    numberField.value = savedNumber;
+                    isConfirmed = true;
+                } else if (savedNumber) {
+                    localStorage.removeItem(STUDENT_NUMBER_KEY);
+                }
+            } catch (e) {
+                // 保存データを利用できない場合は、通常の入力を続ける
+            }
+        }
+
+function updateMathJax(elements) {
             if (window.MathJax && MathJax.typesetPromise) {
                 if (MathJax.typesetClear) MathJax.typesetClear(elements);
                 mathjaxPromise = mathjaxPromise.then(() => MathJax.typesetPromise(elements))
@@ -1376,6 +1393,7 @@
         window.addEventListener('DOMContentLoaded', () => {
             resizeApp();
             initValidationControls();
+            restoreStudentNumber();
             quizData = generateQuizData();
             loadPracticeProgress();
             loadKenteiRecords();
@@ -2099,6 +2117,7 @@
             // 入力欄クリック時の処理
             numberField.addEventListener('click', (e) => {
                 e.stopPropagation();
+                try { localStorage.removeItem(STUDENT_NUMBER_KEY); } catch (e) { /* 続行 */ }
                 if (isConfirmed || numberField.value !== '') {
                     numberField.value = '';
                     isConfirmed = false;
@@ -2156,6 +2175,7 @@
         /* --- 3. 入力完了時の確定処理 --- */
         function completeInput(value) {
             isConfirmed = true;
+            try { localStorage.setItem(STUDENT_NUMBER_KEY, value); } catch (e) { /* 保存失敗時も入力は継続 */ }
             tooltip.classList.remove('show');
             numberField.blur();
             console.log('確定した番号: ' + value);
@@ -2165,6 +2185,7 @@
         /* --- 4. 「消す」キー（1文字削除）押下時の処理 --- */
         function pressClear() {
             if (!numberField) return;
+            try { localStorage.removeItem(STUDENT_NUMBER_KEY); } catch (e) { /* 続行 */ }
             let currentVal = numberField.value;
             if (currentVal.length > 0) {
                 numberField.value = currentVal.slice(0, -1);
