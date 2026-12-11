@@ -1838,11 +1838,16 @@
                 updateControlKeysState('expression'); 
                 
                 const op = currentQuestionIndex >= 3 ? '÷' : '×';
-                hintBody.innerHTML = HINT_MASTER.mistakes.stepMode.stepIntro.replace('×', op);
+                const hintBody = document.getElementById('hint-text');
 
-                // 画面にテキストを出した直後に、MathJaxの再変換を指示する
-                if (typeof updateMathJax === 'function') {
-                    updateMathJax([hintBody]);
+                if (hintBody) {
+                    hintBody.innerHTML =
+                        HINT_MASTER.mistakes.stepMode.stepIntro.replace('×', op);
+
+                    // 画面にテキストを出した直後に、MathJaxの再変換を指示する
+                    if (typeof updateMathJax === 'function') {
+                        updateMathJax([hintBody]);
+                    }
                 }
 
                 // 途中式エディタの中にテキストブロックを生成
