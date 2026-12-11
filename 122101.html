@@ -2789,7 +2789,23 @@
         /* ==========================================================================
            JS: 画面切り替え（開始画面／問題選択／検定／記録／設定）
            ========================================================================== */
+        // 各画面から開始画面へ戻ったときに選択するメニューボタンの番号
+        // 問題選択=0、検定=1、記録=2、設定=3
+        let lastStartMenuIndex = 0;
+        const START_MENU_INDEX_BY_SCREEN = {
+            'screen-mondai': 0,
+            'screen-kentei': 1,
+            'screen-kiroku': 2,
+            'screen-settei': 3
+        };
+
         function showScreen(screenId) {
+            // 開始画面以外へ移動するとき、移動元画面に対応するメニュー位置を記録する
+            if (screenId !== 'screen-start' &&
+                Object.prototype.hasOwnProperty.call(START_MENU_INDEX_BY_SCREEN, screenId)) {
+                lastStartMenuIndex = START_MENU_INDEX_BY_SCREEN[screenId];
+            }
+
             document.querySelectorAll('.app-screen').forEach(el => {
                 el.style.display = 'none';
             });
@@ -2797,7 +2813,7 @@
             if (target) {
                 target.style.display = 'flex';
                 if (screenId === 'screen-start') {
-                    focusStartMenu(0);
+                    focusStartMenu(lastStartMenuIndex);
                 }
             }
         }
