@@ -2479,6 +2479,17 @@
                 return;
             }
 
+            // 問題選択モードでクリア後にBackspaceを押した場合は、問題選択画面へ戻る
+            if (e.key === 'Backspace' &&
+                visibleScreen.id === 'screen-kentei' &&
+                practiceMode && isCompleted) {
+                e.preventDefault();
+                exitPracticeMode();
+                showScreen('screen-mondai');
+                renderMondaiGrid();
+                return;
+            }
+
             // 各サブ画面のBackspaceで開始画面へ戻る
             if (e.key === 'Backspace' &&
                 ['screen-mondai', 'screen-kentei', 'screen-kiroku', 'screen-settei'].includes(visibleScreen.id)) {
