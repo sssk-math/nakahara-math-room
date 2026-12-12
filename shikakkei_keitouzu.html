@@ -41,7 +41,7 @@
     border-collapse: separate;
     border-spacing: 0;
     table-layout: fixed;
-    min-width: 3500px;
+    min-width: 2800px;
     width: 100%;
   }
   th, td {
@@ -68,7 +68,7 @@
     font-size: 12px;
   }
   td { width: 215px; padding: 6px; }
-  td.origin svg { width: 84px; height: 54px; display: block; margin: 0 auto 4px; }
+  td.origin svg { width: 118px; height: 76px; display: block; margin: 0 auto 4px; }
   .card {
     border: 1px solid #dbe5e8;
     border-radius: 8px;
@@ -77,7 +77,7 @@
     text-align: center;
   }
   .card + .card { margin-top: 6px; }
-  .card svg { width: 96px; height: 62px; }
+  .card svg { width: 135px; height: 87px; }
   .badges { display: flex; justify-content: center; gap: 4px; }
   .badge {
     font-size: 10px;
@@ -114,7 +114,7 @@
     table { min-width: 0; font-size: 8px; }
     th.origin, td.origin, th { position: static; }
     td { width: auto; padding: 2px; }
-    .card svg { width: 60px; height: 40px; }
+    .card svg { width: 85px; height: 56px; }
     .name { font-size: 9px; }
     .cond, .parts { font-size: 7px; }
     tr, .card { break-inside: avoid; }
@@ -124,7 +124,7 @@
 </head>
 <body>
 <h1>『図形はなあわせ』統合系統表</h1>
-<p class="note">横：加える条件15種／縦：進化元の役。バッジは「進化（図形が変わる）／強化（図形は変わらない）」と、到達役の分類（定義・定理・性質）。構成部品＝進化元の部品＋加える部品。斜線は該当なし。</p>
+<p class="note">横：加える条件12種／縦：進化元の役。バッジは「進化（図形が変わる）／強化（図形は変わらない）」と、到達役の分類（定義・定理・性質）。構成部品＝進化元の部品＋加える部品。斜線は該当なし。</p>
 <div id="app"></div>
 
 <script>
@@ -160,20 +160,24 @@ const KITEB = [['t', 0, 1, 1], ['t', 3, 0, 1], ['t', 1, 2, 2], ['t', 2, 3, 2]];
 const PAR_BASE = [['p', 0, 1], ['p', 3, 2]];
 const PAR_BASE25 = [['p', 0, 1, 0.25], ['p', 3, 2, 0.25]];
 
+/* 図形（印なしの枠）だけの拡大率。印の大きさは変えない */
+const FIG_SCALE = 1.41;
+
 function renderDiagramArt(poly, marks) {
   const unitVec = (a, b) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
     return [dx / len, dy / len];
   };
-  const P = POLY[poly];
-  let s = `<svg viewBox="0 0 74 48">`;
+  const P = POLY[poly].map(p => [p[0] * FIG_SCALE, p[1] * FIG_SCALE]);
+  let s = `<svg viewBox="0 0 ${74 * FIG_SCALE} ${48 * FIG_SCALE}">`;
   s += `<polygon points="${P.map(p => p.join(',')).join(' ')}" fill="#ccfbf1" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>`;
   marks.forEach(m => {
     const k = m[0];
     if (k === 't') {
       const A = P[m[1]], B = P[m[2]], n = m[3];
       const u = unitVec(A, B), nv = [-u[1], u[0]];
-      const c = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+      const fr = m[4] || 0.5;
+      const c = [A[0] + (B[0] - A[0]) * fr, A[1] + (B[1] - A[1]) * fr];
       for (let i = 0; i < n; i++) {
         const o = (i - (n - 1) / 2) * 3.4;
         const x = c[0] + u[0] * o, y = c[1] + u[1] * o;
@@ -233,6 +237,9 @@ const COLUMNS = [
 /* 重ね付けの上限（部品の合計がこれを超える列は斜線） */
 const STACK_LIMITS = { parallel: 2, perp: 4, equal: 4, angle: 2 };
 
+/* 全行が斜線のため表示しない列（平行×2・垂直×3・等号×3） */
+const HIDDEN_COLS = [1, 5, 10];
+
 /* カード：kind=進化/強化、cls=到達役の分類（定義/定理/性質） */
 const X = (kind, cls, name, poly, marks, cond) => ({ kind, cls, name, poly, marks, cond });
 const BR = (...cards) => ({ branch: cards });
@@ -243,20 +250,20 @@ const QUAD_ROW = {
   src: { line: 4 },
   cells: [
     X('進化', '定義', '台形', 'trap', PAR_BASE, '1組の向かい合う辺が平行'),
-    X('進化', '定義', '平行四辺形', 'para', ALL_PAR, '2組の向かい合う辺がそれぞれ平行'),
+    null,
     null,
     null,
     X('進化', '性質', '直角台形', 'right_trap', [...RTB, ['r', 3, 0, 2]], '隣り合う2つの角が直角'),
-    X('進化', '定義', '長方形', 'rect', RT3, '4つの角がすべて直角'),
+    null,
     null,
     null,
     X('進化', '定理', '平行四辺形', 'para', [['t', 0, 1, 1], ['t', 3, 2, 1], ['t', 1, 2, 2], ['t', 0, 3, 2]], '2組の向かい合う辺がそれぞれ等しい'),
     X('進化', '定義', 'たこ形', 'kite', KITEB, '2組の隣り合う辺がそれぞれ等しい'),
-    X('進化', '定義', 'ひし形', 'rhombus', ALL_TICK1, '4つの辺がすべて等しい'),
+    null,
     null,
     null,
     X('進化', '定理', '平行四辺形', 'para', DIA2, '2組の向かい合う角がそれぞれ等しい'),
-    X('進化', '性質', '等脚台形', 'iso_trap', [...PAR_BASE, ...ADJ2], '2組の隣り合う角がそれぞれ等しい')
+    X('進化', '性質', '等脚台形', 'iso_trap', [...PAR_BASE, ['a', 3, 0, 2, 1], ['a', 2, 1, 3, 1], ['a', 0, 1, 3, 2], ['a', 1, 0, 2, 2]], '2組の隣り合う角がそれぞれ等しい')
   ]
 };
 
@@ -268,68 +275,114 @@ const TRAP_ROW = {
     X('進化', '定義', '平行四辺形', 'para', ALL_PAR, '2組の向かい合う辺がそれぞれ平行'),
     null,
     X('進化', '定義', '直角台形', 'right_trap', RTB, '1つの角が直角'),
-    X('進化', '性質', '長方形', 'rect', [...ALL_PAR, ['r', 0, 1, 3], ['r', 2, 1, 3]], '向かい合う2つの角が直角'),
-    BR(
-      X('進化', '性質', '直角台形', 'right_trap', [...RTB, ['r', 3, 0, 2]], '脚の両端が直角'),
-      X('進化', '性質', '長方形', 'rect', [...ALL_PAR, ['r', 0, 1, 3], ['r', 1, 0, 2]], '底辺の両端が直角')
-    ),
-    X('進化', '性質', '長方形', 'rect', [...RT3, ...PAR_BASE], '4つの角が直角'),
+    X('進化', '性質', '長方形', 'rect', [...ALL_PAR, ['r', 1, 0, 2], ['r', 3, 0, 2]], '向かい合う2つの角が直角'),
+    null,
+    null,
+    null,
     BR(
       X('進化', '定義', '等脚台形', 'iso_trap', ISOB, '等しい対辺が平行でない'),
       X('進化', '定理', '平行四辺形', 'para', [...PAR_BASE25, ...OPP1], '等しい対辺が平行である')
     ),
     null,
-    X('進化', '性質', '平行四辺形', 'para', [...PAR_BASE25, ...OPP2], '2組の向かい合う辺がそれぞれ等しい'),
-    X('進化', '性質', 'ひし形', 'rhombus', [...PAR22, ['t', 0, 1, 1], ['t', 1, 2, 1]], '平行な辺をもつ2組の隣辺が等しい'),
-    X('進化', '性質', 'ひし形', 'rhombus', [...ALL_TICK1, ...PAR_BASE], '4つの辺がすべて等しい'),
+    null,
+    null,
+    null,
     X('進化', '性質', '平行四辺形', 'para', [...ALL_PAR, ...DIA1], '1組の向かい合う角が等しい'),
     BR(
       X('進化', '性質', '等脚台形', 'iso_trap', [...PAR_BASE, ...ADJ1], '底辺の両端の角が等しい'),
       X('進化', '性質', '直角台形', 'right_trap', [...PAR_BASE, ['a', 0, 1, 3, 1], ['a', 3, 0, 2, 1]], '脚の両端の角が等しい（ともに直角）')
     ),
-    X('進化', '性質', '平行四辺形', 'para', [...PAR_BASE25, ...DIA2], '2組の向かい合う角がそれぞれ等しい'),
-    BR(
-      X('進化', '性質', '等脚台形', 'iso_trap', [...PAR_BASE, ...ADJ2], '上底の2角と下底の2角がそれぞれ等しい（2組の隣り合う角）'),
-      X('進化', '性質', '長方形', 'rect', [...ALL_PAR, ['a', 0, 1, 3, 1], ['a', 1, 0, 2, 1], ['a', 2, 1, 3, 1]], '角を共有する2組が等しく、3つの角が等しくなる')
-    )
+    null,
+    null
   ]
 };
 
 /* ---------- 3. 直角台形（定義・性質の3行） ---------- */
 const RL = '長方形';
 const rtRect = (marks, cond) => X('進化', '性質', RL, 'rect', marks, cond);
+const rtRectT = (marks, cond) => X('進化', '定理', RL, 'rect', marks, cond);
 const rtRight = (cond) => X('強化', '性質', '直角台形', 'right_trap', [...RTB, ['r', 3, 0, 2]], cond);
 const RT_FULL = [...ALL_PAR, ...ALL_RIGHT];
 const RT_SQ = [...PAR22, ['r', 0, 1, 3], ['t', 0, 1, 1], ['t', 1, 2, 1]];
 
 const RT_DEF_CELLS = [
-  rtRect([...ALL_PAR, ['r', 0, 1, 3]], '平行×1を加えると、直角をもつ平行四辺形になる'),
+  // 長方形の頂点順は左上(0)・右上(1)・右下(2)・左下(3)。直角記号は左下(3)。
+  rtRectT([...ALL_PAR, ['r', 3, 2, 0]], '平行×1を加える'),
   null,
-  BR(
-    rtRight('脚の両端が直角（直角台形のまま）'),
-    rtRect([...ALL_PAR, ['r', 0, 1, 3], ['r', 1, 0, 2]], '底辺側の角も直角になる')
-  ),
-  rtRect(RT_FULL, '向かい合う2つの角が直角になる'),
-  rtRect(RT_FULL, '隣り合う2つの角が直角になり、直角が3つ以上になる'),
-  rtRect(RT_FULL, '4つの角が直角になる'),
-  rtRect([...ALL_PAR, ['r', 0, 1, 3], ...OPP1], '等しい対辺が平行である・でないのどちらでも長方形'),
+  rtRectT([...PAR_BASE, ['r', 3, 2, 0], ['r', 2, 1, 3]], 'もう1つの角が直角になる'),
   null,
-  rtRect([...ALL_PAR, ['r', 0, 1, 3], ...OPP2], '2組の向かい合う辺がそれぞれ等しい'),
-  X('進化', '性質', '正方形', 'square', RT_SQ, '直角をつくる2辺と、その対角をつくる2辺がそれぞれ等しい'),
-  X('進化', '性質', '正方形', 'square', [...ALL_TICK1, ['r', 0, 1, 3], ['p', 0, 1, 0.2], ['p', 3, 2, 0.2]], '4つの辺がすべて等しく、直角をもつ'),
-  rtRect([...ALL_PAR, ['r', 0, 1, 3], ...DIA1], '1組の向かい合う角が等しい'),
+  null,
+  null,
+  rtRectT([
+    ['p', 0, 1, 0.3], ['p', 3, 2, 0.3],
+    ['r', 3, 2, 0], ...OPP1
+  ], '等しい対辺が平行である'),
+  null,
+  null,
+  null,
+  null,
+  rtRect([...PAR_BASE, ['r', 3, 2, 0], ['a', 1, 0, 2, 1]], '左下の直角と右上の角が等しい'),
   BR(
     rtRight('等しい隣角が既存の脚の両端の直角'),
-    rtRect([...ALL_PAR, ...ADJ1], '別の隣角が等しい')
+    rtRect([...PAR_BASE, ['r', 3, 2, 0], ['a', 2, 1, 3, 1]], '平行線のもう一端の角が等しくて直角になる')
   ),
-  rtRect([...ALL_PAR, ...DIA2], '2組の向かい合う角がそれぞれ等しい'),
-  rtRect([...ALL_PAR, ...ADJ2], '2組の隣り合う角がそれぞれ等しい')
+  null,
+  null
 ];
 
 const RT_DEF_ROW = {
   label: '直角台形【定義】',
   src: { line: 4, parallel: 1, perp: 1 },
   cells: RT_DEF_CELLS
+};
+
+/* ---------- 3-追加. 直角台形【定理】【性質】（平行×1ベース） ---------- */
+/* state：その行の状態を表す印（長方形の頂点順は左上0・右上1・右下2・左下3） */
+const RT_ST_THM = [['a', 3, 2, 0, 1], ['a', 0, 1, 3, 1]];
+const RT_ST_V2 = [['r', 3, 2, 0], ['r', 0, 1, 3]];
+const RT_ST_A1 = [['r', 3, 2, 0], ['a', 0, 1, 3, 1]];
+
+function rtRectCells(state, first) {
+  return [
+    X('進化', first.cls, RL, 'rect', [...ALL_PAR, ...state], first.cond),
+    null,
+    rtRect([...PAR_BASE, ...state, ['r', 2, 1, 3]], 'もう1つの角が直角になる'),
+    null,
+    null,
+    null,
+    rtRect([
+      ['p', 0, 1, 0.3], ['p', 3, 2, 0.3],
+      ...state, ...OPP1
+    ], '等しい対辺が平行である・でないのどちらでも長方形'),
+    null,
+    null,
+    null,
+    null,
+    rtRect([...PAR_BASE, ...state, ['a', 1, 0, 2, 1]], '向かい合う角が等しくなり、長方形になる'),
+    rtRect([...PAR_BASE, ...state, ['a', 2, 1, 3, 2], ['a', 1, 0, 2, 2]], '隣り合う角が等しくなり、長方形になる'),
+    null,
+    null
+  ];
+}
+
+const RT_THM_ROW = {
+  label: '直角台形【定理】',
+  src: { line: 4, parallel: 1, angle: 1 },
+  art: { poly: 'right_trap', marks: [...PAR_BASE, ['a', 0, 1, 3, 1], ['a', 3, 0, 2, 1]] },
+  cells: rtRectCells(RT_ST_THM, { cls: '定理', cond: '平行×1を加える（隣り合う2つの角が等しい平行四辺形）' })
+};
+
+const RT_PV2_ROW = {
+  label: '直角台形【性質】',
+  src: { line: 4, parallel: 1, perp: 2 },
+  cells: rtRectCells(RT_ST_V2, { cls: '性質', cond: '平行×1を加える' })
+};
+
+const RT_PA1_ROW = {
+  label: '直角台形【性質】',
+  src: { line: 4, parallel: 1, perp: 1, angle: 1 },
+  art: { poly: 'right_trap', marks: [...RTB, ['a', 3, 0, 2, 1]] },
+  cells: rtRectCells(RT_ST_A1, { cls: '性質', cond: '平行×1を加える' })
 };
 
 const RT_PROP2_ROW = {
@@ -521,112 +574,96 @@ const ISO_E1A1_ROW = isoEARow(1);
 const ISO_E1A2_ROW = isoEARow(2);
 
 /* ---------- 5. たこ形・直角たこ形 ---------- */
-const KT_R1 = [...KITEB, ['r', 1, 0, 2]];
+const KT_R1 = [...KITEB, ['r', 3, 0, 2]];
 const KT_R2 = [...KITEB, ['r', 1, 0, 2], ['r', 3, 0, 2]];
 const SQ_ALL = [...ALL_RIGHT, ...ALL_TICK1];
-const SQ_PAR = [...SQ_ALL, ...PAR22];
+const SQ_PARL = [['p', 0, 1, 0.3], ['p', 3, 2, 0.3], ['p', 1, 2, 0.3], ['p', 0, 3, 0.3]];
+const SQ_PAR = [...SQ_ALL, ...SQ_PARL];
 
 const ktRh = (cls, marks, cond) => X('進化', cls, 'ひし形', 'rhombus', marks, cond);
 const ktSq = (marks, cond) => X('進化', '性質', '正方形', 'square', marks, cond);
+
+/* 直角記号の数を「垂直＋角」の部品数nに合わせた正方形（左下→右→右下→左上の順に付ける）。par=trueで平行印を付ける */
+const SQ_RIGHT_ORDER = [3, 1, 2, 0];
+const ktSqN = (n, par, cond) => ktSq([
+  ...ALL_TICK1,
+  ...SQ_RIGHT_ORDER.slice(0, n).map(i => ALL_RIGHT[i]),
+  ...(par ? SQ_PARL : [])
+], cond);
 const ktRtStrong = (cond) => X('強化', '性質', '直角たこ形', 'kite', KT_R2, cond);
 
+const KT_SIDE = [['a', 1, 0, 2, 1], ['a', 3, 0, 2, 1]];
+const KT_TOP = [['a', 0, 1, 3, 1], ['a', 2, 1, 3, 1]];
+const ktA = (marks, cond) => ktRh('性質', [...ALL_TICK1, ...marks], cond);
+const ktKite = (marks, cond) => X('強化', '性質', 'たこ形', 'kite', marks, cond);
+
+/* 15列の空配列に、列番号を指定して入れる */
+const kiteCells = (map) => Array.from({ length: 15 }, (_, i) => map[i] || null);
+
+/* ① たこ形【定義】（等号×2） */
 const KITE_ROW = {
   label: 'たこ形【定義】',
   src: { line: 4, equal: 2 },
-  cells: [
-    ktRh('性質', [...ALL_TICK1, ...PAR_BASE25], '平行な対辺が1組あるたこ形は、ひし形'),
-    ktRh('性質', [...ALL_TICK1, ...PAR22], '2組の対辺が平行なたこ形は、ひし形'),
-    X('進化', '定義', '直角たこ形', 'kite', KT_R1, '向かい合う1組の側角が直角'),
-    BR(
-      X('進化', '性質', '直角たこ形', 'kite', KT_R2, '向かい合う2つの側角が直角'),
-      ktSq(SQ_ALL, '向かい合う頂角が直角になり、正方形になる')
-    ),
-    ktSq(SQ_ALL, '隣り合う2つの角が直角（頂角を含むので3つ以上が直角）'),
-    ktSq(SQ_ALL, '4つの角が直角になる'),
-    ktRh('定義', ALL_TICK1, '向かい合う辺が等しくなり、4つの辺がすべて等しい'),
-    ktRh('定義', ALL_TICK1, '隣り合う辺が等しくなり、4つの辺がすべて等しい'),
-    ktRh('性質', ALL_TICK1, '2組の向かい合う辺が等しくなり、4辺が等しい'),
-    ktRh('性質', ALL_TICK1, '2組の隣り合う辺が等しくなり、4辺が等しい'),
-    ktRh('性質', ALL_TICK1, '4つの辺がすべて等しい'),
-    BR(
-      X('強化', '性質', 'たこ形', 'kite', [...KITEB, ['a', 1, 0, 2, 1], ['a', 3, 0, 2, 1]], '等しい向かい合う角が既存の側角'),
-      ktRh('性質', [...ALL_TICK1, ['a', 0, 1, 3, 1], ['a', 2, 1, 3, 1]], '向かい合う頂角が等しい')
-    ),
-    null,
-    ktRh('性質', [...ALL_TICK1, ...DIA2], '2組の向かい合う角がそれぞれ等しい'),
-    ktSq(SQ_ALL, '隣り合う2組の角が等しく、4つの角がすべて等しい')
-  ]
+  cells: kiteCells({
+    0: ktA(PAR_BASE25, '平行な対辺が1組あるたこ形は、ひし形'),
+    2: X('進化', '定義', '直角たこ形', 'kite', KT_R1, '向かい合う1組の側角が直角'),
+    6: ktRh('定義', ALL_TICK1, '向かい合う辺が等しくなり、4つの辺がすべて等しい'),
+    11: BR(
+      ktKite([...KITEB, ...KT_SIDE], '等しい向かい合う角が既存の側角'),
+      ktA(KT_TOP, '向かい合う頂角が等しい')
+    )
+  })
 };
 
-/* たこ形【性質】等号×2、角×1（側角が等しい） */
-const KT_SIDE = [['a', 1, 0, 2, 1], ['a', 3, 0, 2, 1]];
-const ktA = (cls, marks, cond) => ktRh(cls, [...ALL_TICK1, ...marks], cond);
+/* ② たこ形【性質】等号×2、角×1（側角が等しいの明示） */
 const KITE_ANG_ROW = {
   label: 'たこ形【性質】',
   src: { line: 4, equal: 2, angle: 1 },
-  cells: [
-    ktA('性質', PAR_BASE25, '平行な対辺が1組あるたこ形は、ひし形'),
-    ktA('性質', PAR22, '2組の対辺が平行なたこ形は、ひし形'),
-    BR(
+  cells: kiteCells({
+    0: ktA(PAR_BASE25, '平行な対辺が1組あるたこ形は、ひし形'),
+    2: BR(
       X('進化', '性質', '直角たこ形', 'kite', KT_R2, '側角が等しいので、両方の側角が直角になる'),
-      X('強化', '性質', 'たこ形', 'kite', [...KITEB, ...KT_SIDE, ['r', 0, 1, 3]], '頂角が直角（たこ形のまま）')
+      ktKite([...KITEB, ...KT_SIDE, ['r', 0, 1, 3]], '頂角が直角（たこ形のまま）')
     ),
-    BR(
-      X('進化', '性質', '直角たこ形', 'kite', KT_R2, '向かい合う2つの側角が直角になる'),
-      ktSq(SQ_ALL, '向かい合う頂角が直角になり、正方形になる')
-    ),
-    ktSq(SQ_ALL, '隣り合う2つの角が直角（頂角を含む）'),
-    ktSq(SQ_ALL, '4つの角が直角になる'),
-    ktA('性質', KT_SIDE, '向かい合う辺が等しくなり、4つの辺がすべて等しい'),
-    ktA('性質', KT_SIDE, '隣り合う辺が等しくなり、4つの辺がすべて等しい'),
-    ktA('性質', KT_SIDE, '2組の向かい合う辺が等しくなり、4辺が等しい'),
-    ktA('性質', KT_SIDE, '2組の隣り合う辺が等しくなり、4辺が等しい'),
-    null,
-    ktA('性質', [...KT_SIDE, ['a', 0, 1, 3, 1], ['a', 2, 1, 3, 1]], '頂角も等しくなり、ひし形になる'),
-    BR(
-      X('強化', '性質', 'たこ形', 'kite', [...KITEB, ...KT_SIDE, ['a', 0, 1, 3, 1]], '頂角も側角と等しい（3つの角が等しい）'),
-      ktSq(SQ_ALL, '2組の隣り合う角が等しく、4つの角がすべて等しい')
-    ),
-    null,
-    null
-  ]
+    6: ktA(KT_SIDE, '向かい合う辺が等しくなり、4つの辺がすべて等しい'),
+    11: ktA([...KT_SIDE, ...KT_TOP], '頂角が等しくなり、ひし形になる'),
+    12: ktKite([...KITEB, ...KT_SIDE, ['a', 0, 1, 3, 1]], '頂角も側角と等しい（3つの角が等しい）')
+  })
 };
 
-/* たこ形【性質】：頂角が直角／3つの角が等しい状態 → ほぼ正方形 */
-const ktSqRow = (src, nulls) => {
-  const conds = ['平行が増え、ひし形で直角をもつ', '2組の対辺が平行になる', '直角が増え、正方形になる', '向かい合う2つの角が直角になる', '隣り合う2つの角が直角になる', '4つの角が直角になる', '向かい合う辺が等しくなる', '隣り合う辺が等しくなる', '2組の向かい合う辺が等しくなる', '2組の隣り合う辺が等しくなる', '', '向かい合う角が等しくなり、4つの角が直角になる', '隣り合う角が等しくなり、4つの角が直角になる', '', ''];
-  return {
-    label: 'たこ形【性質】',
-    src,
-    cells: conds.map((c, i) => (nulls.includes(i) ? null : ktSq(SQ_ALL, c)))
-  };
+/* ③ たこ形【性質】等号×2、角×2（3つの角が等しい） */
+const KITE_Q_ROW = {
+  label: 'たこ形【性質】',
+  src: { line: 4, equal: 2, angle: 2 },
+  cells: kiteCells({
+    0: ktSqN(2, true, '平行を加えると、ひし形で4つの角が等しく、正方形になる'),
+    2: ktSqN(3, false, '直角が増え、4つの角が直角になり、正方形になる'),
+    6: ktSqN(2, false, '4つの辺がすべて等しくなり、正方形になる')
+  })
 };
-const KITE_P_ROW = ktSqRow({ line: 4, perp: 1, equal: 2, angle: 1 }, [10, 13, 14]);
-const KITE_Q_ROW = ktSqRow({ line: 4, equal: 2, angle: 2 }, [10, 11, 12, 13, 14]);
 
-const RKITE_DEF_CELLS = [
-  ktSq(SQ_PAR, '平行があるたこ形はひし形になり、直角をもつので正方形'),
-  ktSq(SQ_PAR, '2組の対辺が平行なたこ形はひし形になり、正方形'),
-  BR(
+/* ④ たこ形【性質】等号×2、垂直×1、角×1（側角が等しい・頂角が直角） */
+const KITE_P_ROW = {
+  label: 'たこ形【性質】',
+  src: { line: 4, perp: 1, equal: 2, angle: 1 },
+  cells: kiteCells({
+    0: ktSqN(2, true, '平行を加えると、ひし形で直角をもち、正方形になる'),
+    2: ktSqN(3, false, '直角が増え、4つの角が直角になり、正方形になる'),
+    6: ktSqN(2, false, '4つの辺がすべて等しくなり、正方形になる'),
+    11: ktSqN(3, false, '向かい合う角が等しくなり、4つの角が直角になる'),
+    12: ktSqN(3, false, '隣り合う角が等しくなり、4つの角が直角になる')
+  })
+};
+
+const RKITE_DEF_CELLS = kiteCells({
+  0: ktSqN(1, true, '平行があるたこ形はひし形になり、直角をもつので正方形'),
+  2: BR(
     ktRtStrong('追加する直角が既存の側角（直角たこ形のまま）'),
-    ktSq(SQ_ALL, '頂角が直角になり、正方形になる')
+    ktSqN(2, false, '頂角が直角になり、正方形になる')
   ),
-  BR(
-    ktRtStrong('追加する2つの対角が既存の側角'),
-    ktSq(SQ_ALL, '向かい合う頂角が直角になり、正方形になる')
-  ),
-  ktSq(SQ_ALL, '隣り合う2つの角が直角（頂角を含む）'),
-  ktSq(SQ_ALL, '4つの角が直角になる'),
-  ktSq(SQ_ALL, '向かい合う辺が等しくなり、4つの辺が等しい'),
-  ktSq(SQ_ALL, '隣り合う辺が等しくなり、4つの辺が等しい'),
-  ktSq(SQ_ALL, '2組の向かい合う辺がそれぞれ等しい'),
-  ktSq(SQ_ALL, '2組の隣り合う辺が等しくなり、4つの辺が等しい'),
-  ktSq(SQ_ALL, '4つの辺がすべて等しい'),
-  ktSq(SQ_ALL, '向かい合う頂角が等しく、ともに直角'),
-  ktSq(SQ_ALL, '隣り合う角が等しく、頂角が直角になる'),
-  ktSq(SQ_ALL, '2組の向かい合う角がそれぞれ等しい'),
-  ktSq(SQ_ALL, '2組の隣り合う角がそれぞれ等しい')
-];
+  6: ktSqN(1, false, '向かい合う辺が等しくなり、4つの辺が等しい'),
+  11: ktSqN(2, false, '向かい合う頂角が等しく、ともに直角')
+});
 
 const RKITE_DEF_ROW = {
   label: '直角たこ形【定義】',
@@ -634,10 +671,13 @@ const RKITE_DEF_ROW = {
   cells: RKITE_DEF_CELLS
 };
 
-/* 性質の行は、両側角がすでに直角のため、垂直の列（3・4列目）は正方形のみ */
-const RKITE_PROP_CELLS = RKITE_DEF_CELLS.slice();
-RKITE_PROP_CELLS[2] = ktSq(SQ_ALL, '頂角が直角になり、正方形になる');
-RKITE_PROP_CELLS[3] = ktSq(SQ_ALL, '向かい合う頂角が直角になり、正方形になる');
+/* 性質の行は、両側角がすでに直角のため、垂直の列は斜線 */
+const RKITE_PROP_CELLS = kiteCells({
+  0: ktSqN(2, true, '平行があるたこ形はひし形になり、直角をもつので正方形'),
+  2: ktSqN(3, false, '頂角が直角になり、正方形になる'),
+  6: ktSqN(2, false, '向かい合う辺が等しくなり、4つの辺が等しい'),
+  11: ktSqN(3, false, '向かい合う頂角が等しく、ともに直角')
+});
 
 const RKITE_PROP_ROW = {
   label: '直角たこ形【性質】',
@@ -647,6 +687,7 @@ const RKITE_PROP_ROW = {
 
 /* 見出し（左端の列）に出す図形 */
 const rtArt = (row) => {
+  if (row.art) return row.art;
   const s = row.src;
   const m = [...RTB];
   if (s.perp >= 2) m.push(['r', 3, 0, 2]);
@@ -658,62 +699,77 @@ const rtArt = (row) => {
 const rkiteArt = (row) => ({ poly: 'kite', marks: row.src.perp >= 2 ? KT_R2 : KT_R1 });
 
 /* ---------- 7. 平行四辺形（19行） ---------- */
-/* 列の種類（COLUMNSと同じ並び） */
-const PARA_KIND = [
-  'par', 'par',
-  'perp', 'perp', 'perp', 'perp',
-  'eq', 'eqAdj', 'eq', 'eqAdj', 'eq',
-  'ang', 'angAdj', 'ang', 'angAdj'
-];
+/* 状態（P＝平行、E＝対辺の等号、A＝対角）ごとの分類：定義＝平行×2、定理＝4つ、他は性質 */
+const paraCls = (P, E, A) => {
+  const k = `${P},${E},${A}`;
+  if (k === '2,0,0') return '定義';
+  return ['0,2,0', '0,0,2', '1,1,0', '1,0,1'].includes(k) ? '定理' : '性質';
+};
 
-const PARA_ADD = [
-  '平行条件が重なる',
-  '平行条件が重なる',
-  '1つの角が直角',
-  '向かい合う2つの角が直角',
-  '隣り合う2つの角が直角',
-  '4つの角が直角',
-  '1組の向かい合う辺が等しい',
-  '隣り合う辺が等しい',
-  '2組の向かい合う辺が等しい',
-  '2組の隣り合う辺が等しい',
-  '4つの辺がすべて等しい',
-  '1組の向かい合う角が等しい',
-  '隣り合う角が等しい',
-  '2組の向かい合う角が等しい',
-  '2組の隣り合う角が等しい'
-];
+const PAR35 = [['p', 0, 1, 0.35], ['p', 3, 2, 0.35], ['p', 1, 2, 0.35], ['p', 0, 3, 0.35]];
 
-const PARA_NAME = { para: '平行四辺形', rect: '長方形', rhombus: 'ひし形', square: '正方形' };
-
-function paraMarks(res, i) {
-  if (res === 'square') return SQ_ALL;
-  if (res === 'rhombus') return [...PAR22, ...ALL_TICK1];
-  if (res === 'rect') return [...ALL_PAR, ...(i === 12 || i === 14 ? ADJ1 : RT3)];
-  return [...ALL_PAR, ...({ 6: OPP1, 8: OPP2, 11: DIA1, 13: DIA2 }[i] || [])];
+/* 平行四辺形の印（平行は等号と重ならないよう、平行×2で等号があるときは辺の端寄り） */
+function stateMarks(P, E, A) {
+  const m = [];
+  if (P >= 2) m.push(...(E >= 1 || A >= 1 ? PAR35 : ALL_PAR));
+  else if (P === 1) m.push(...(A >= 1 ? [['p', 0, 1, 0.35], ['p', 3, 2, 0.35]] : PAR_BASE25));
+  if (E === 1) m.push(...OPP1);
+  else if (E >= 2) m.push(...OPP2);
+  if (A === 1) m.push(...DIA1);
+  else if (A >= 2) m.push(...DIA2);
+  return m;
 }
 
-/* 判定：直角・隣り合う角相等 → 長方形／隣り合う辺相等・等号が計3以上 → ひし形／両方 → 正方形 */
+/* 長方形の印：垂直×1は左下に直角、隣角は上の2角（A=1のときは対角の印を残す） */
+function paraRectMarks(P, E, A, adj) {
+  const m = stateMarks(P, E, 0);
+  if (adj) {
+    m.push(...(A === 1
+      ? [['a', 0, 1, 3, 1], ['a', 1, 0, 2, 2], ['a', 2, 1, 3, 2]]
+      : [['a', 0, 1, 3, 1], ['a', 1, 0, 2, 1]]));
+  } else {
+    if (A >= 1) m.push(...DIA1);
+    if (A >= 2) m.push(['a', 1, 0, 2, 2]);
+    m.push(['r', 3, 2, 0]);
+  }
+  return m;
+}
+
+/* ひし形の印：4つの辺が等しい＋平行・角 */
+const paraRhombMarks = (P, A) => [
+  ...ALL_TICK1,
+  ...(P >= 1 ? PAR22 : []),
+  ...(A === 1 ? DIA1 : A >= 2 ? DIA2 : [])
+];
+
+/* 列番号：0平行×1／2垂直×1／6等号×1（対辺）／7等号×1（隣辺）／11角×1（対角）／12角×1（隣角）。他は斜線 */
 function paraCell(row, i) {
-  const kind = PARA_KIND[i];
-  const eq = (row.src.equal || 0) + (COLUMNS[i].add.equal || 0);
-  const rect = kind === 'perp' || kind === 'angAdj';
-  const rhomb = kind === 'eqAdj' || eq >= 3;
-  const res = rect && rhomb ? 'square' : rect ? 'rect' : rhomb ? 'rhombus' : 'para';
-  const name = PARA_NAME[res];
-  const same = res === 'para';
-  const isDef = row.isDef && (i === 5 || i === 10);
-  let cond = PARA_ADD[i];
-  if (rhomb && kind !== 'eqAdj' && i !== 10) cond += '（等号が3つそろう）';
-  cond += same ? `（${name}のまま）` : `：${name}になる`;
-  return X(same ? '強化' : '進化', isDef ? '定義' : '性質', name, res, paraMarks(res, i), cond);
+  const P = row.src.parallel || 0, E = row.src.equal || 0, A = row.src.angle || 0;
+  const key = `${P},${E},${A}`;
+  const keep = (p, e, a, cond) => X('強化', paraCls(p, e, a), '平行四辺形', 'para', stateMarks(p, e, a), cond);
+  if (i === 0) return keep(Math.min(P + 1, 2), E, A, '平行の条件が増える（平行四辺形のまま）');
+  if (i === 2) {
+    const cls = ['2,0,0', '0,2,0', '0,0,2', '1,1,0'].includes(key) ? '定理' : '性質';
+    return X('進化', cls, '長方形', 'rect', paraRectMarks(P, E, A, false), '1つの角が直角になり、長方形になる');
+  }
+  if (i === 6) return E >= 2 ? null : keep(P, E + 1, A, '対辺が等しいことの明示（平行四辺形のまま）');
+  if (i === 7) {
+    const cls = key === '0,2,0' ? '定義' : ['2,0,0', '0,0,2', '1,1,0', '1,0,1'].includes(key) ? '定理' : '性質';
+    return X('進化', cls, 'ひし形', 'rhombus', paraRhombMarks(P, A), '隣り合う辺が等しくなり、ひし形になる');
+  }
+  if (i === 11) return A >= 2 ? null : keep(P, E, A + 1, '対角が等しいことの明示（平行四辺形のまま）');
+  if (i === 12) {
+    if (A >= 2) return null;
+    const cls = ['2,0,0', '0,2,0'].includes(key) ? '定理' : '性質';
+    return X('進化', cls, '長方形', 'rect', paraRectMarks(P, E, A, true), '隣り合う角が等しくなり、長方形になる');
+  }
+  return null;
 }
 
 function paraRow(cls, comp, extra) {
   const row = {
     label: `平行四辺形【${cls}】<br><small>${comp}</small>`,
-    src: { line: 4, ...extra },
-    isDef: comp === '定義'
+    src: { line: 4, ...extra }
   };
   row.cells = COLUMNS.map((c, i) => paraCell(row, i));
   return row;
@@ -721,14 +777,7 @@ function paraRow(cls, comp, extra) {
 
 const paraArt = (row) => {
   const s = row.src;
-  const m = [];
-  if (s.parallel >= 2) m.push(...ALL_PAR);
-  else if (s.parallel === 1) m.push(...PAR_BASE25);
-  if (s.equal === 1) m.push(...OPP1);
-  else if (s.equal >= 2) m.push(...OPP2);
-  if (s.angle === 1) m.push(...DIA1);
-  else if (s.angle >= 2) m.push(...DIA2);
-  return { poly: 'para', marks: m };
+  return { poly: 'para', marks: stateMarks(s.parallel || 0, s.equal || 0, s.angle || 0) };
 };
 
 const PARA_ROWS = [
@@ -765,6 +814,8 @@ function noteRow(row, text, cls) {
 noteRow(RT_PROP2_ROW, '定義+垂直×1');
 noteRow(RT_ANGLE_ROW, '定義+角×1');
 noteRow(RT_V2E1_ROW, '定義+垂直×1+等号×1');
+noteRow(RT_PV2_ROW, '定義+垂直×1');
+noteRow(RT_PA1_ROW, '定義+角×1');
 noteRow(ISO_ANG1_ROW, '', '定理');
 noteRow(ISO_E1A1_ROW, '定義+角×1');
 noteRow(ISO_E1A2_ROW, '定義+角×2');
@@ -773,17 +824,294 @@ noteRow(KITE_Q_ROW, '定義+角×2');
 noteRow(KITE_P_ROW, '定義+垂直×1+角×1');
 noteRow(RKITE_PROP_ROW, '定義+垂直×1');
 
+/* ---------- 4-新. 等脚台形（定義・定理・性質2行：平行×1ベース） ---------- */
+const ISN_ALL = [['p', 0, 1, 0.3], ['p', 3, 2, 0.3], ['p', 1, 2, 0.25], ['p', 0, 3, 0.25]];
+const ISN_R = ['r', 3, 2, 0];
+const ISN_T3 = ['t', 2, 3, 1];
+const ISN_OPP = (n) => [['a', 3, 2, 0, n], ['a', 1, 0, 2, n]];
+const ISN_LEG = (n) => [['a', 3, 2, 0, n], ['a', 0, 1, 3, n]];
+
+const isnRect = (marks, cond) => X('進化', '性質', '長方形', 'rect', marks, cond);
+const isnStrong = (marks, cond) => X('強化', '性質', '等脚台形', 'iso_trap', marks, cond);
+
+/* s: その行の違い（k=引き継ぐ印、iso=等脚台形の印、c0・c6=平行四辺形または長方形のカード、angN=新しい角の印の本数） */
+const ISN_ADJ2 = [['a', 0, 1, 3, 2], ['a', 1, 0, 2, 2], ['a', 3, 0, 2, 1], ['a', 2, 1, 3, 1]];
+const RECT_ADJ1 = [['a', 3, 2, 0, 1], ['a', 2, 1, 3, 1]];
+const toRect = k => (k.some(m => ADJ1.includes(m)) && !k.some(m => m[4] === 2)
+  ? [...k.filter(m => !ADJ1.includes(m)), ...RECT_ADJ1]
+  : k);
+
+function isoNewCells(s) {
+  return [
+    s.c0,
+    null,
+    X('進化', s.c2cls, '長方形', 'rect', [...PAR_BASE, ...toRect(s.k).filter(m => !(m[0] === 'a' && m[1] === 3)), ISN_R], '1つの角が直角になり、長方形になる'),
+    null,
+    null,
+    null,
+    s.c6,
+    isnStrong(s.three.map(m => (m[0] === 'p' && m[1] === 3 ? ['p', 3, 2, 0.4] : (m[0] === 't' && m[1] === 2 && m[2] === 3 ? ['t', 2, 3, 1, 0.4] : m))), '左右の脚と上底の3辺が等しい'),
+    null,
+    null,
+    null,
+    s.noAng ? null : isnRect([...PAR_BASE, ...toRect(s.k), ...ISN_OPP(s.angN)], '向かい合う角が等しくなり、長方形になる'),
+    s.noAng ? null : BR(
+      isnStrong(s.adj, s.adjCond),
+      isnRect([...PAR_BASE, ...toRect(s.k), ...ISN_LEG(s.angN)], '脚の両端の角が等しい（ともに直角）')
+    ),
+    null,
+    null
+  ];
+}
+
+const ISN_DEF_ROW = {
+  label: '等脚台形【定義】',
+  src: { line: 4, parallel: 1, equal: 1 },
+  art: { poly: 'iso_trap', marks: ISOB },
+  cells: isoNewCells({
+    k: ISO_L,
+    c2cls: '定理',
+    c0: X('進化', '性質', '平行四辺形', 'para', [...ISN_ALL, ...ISO_L], '平行が増え、脚が平行で等しくなる'),
+    c6: X('進化', '性質', '平行四辺形', 'para', [...PAR_BASE25, ['t', 0, 1, 2], ['t', 3, 2, 2], ...ISO_L], '等号は底辺につく（平行な1組の対辺が等しい）'),
+    three: [...ISOB, ISN_T3],
+    angN: 1,
+    adj: [...ISOB, ...ADJ1],
+    adjCond: '底辺の両端の角が等しい'
+  })
+};
+
+const ISN_THM_ROW = {
+  label: '等脚台形【定理】',
+  src: { line: 4, parallel: 1, angle: 1 },
+  art: { poly: 'iso_trap', marks: [...PAR_BASE, ...ADJ1] },
+  cells: isoNewCells({
+    k: ADJ1,
+    c2cls: '性質',
+    c0: X('進化', '定理', '長方形', 'rect', [...ISN_ALL, ...RECT_ADJ1], '平行×1を加える（隣り合う2つの角が等しい平行四辺形）'),
+    c6: isnRect([...ISN_ALL, ...RECT_ADJ1, ...OPP1], '底辺が等しくなり、長方形になる'),
+    three: [...PAR_BASE, ...ADJ1, ...ISO_L, ISN_T3],
+    angN: 2,
+    adj: [...PAR_BASE, ...ISN_ADJ2],
+    adjCond: '上底の両端の角が等しい'
+  })
+};
+
+const ISN_P1_ROW = {
+  label: '等脚台形【性質】',
+  src: { line: 4, parallel: 1, equal: 1, angle: 1 },
+  art: { poly: 'iso_trap', marks: [...ISOB, ...ADJ1] },
+  cells: isoNewCells({
+    k: [...ISO_L, ...ADJ1],
+    c2cls: '性質',
+    c0: isnRect([...ISN_ALL, ...ISO_L, ...RECT_ADJ1], '平行×1を加える'),
+    c6: isnRect([...ISN_ALL, ...ISO_L, ...RECT_ADJ1, ['t', 0, 1, 2], ['t', 3, 2, 2]], '底辺が等しくなり、長方形になる'),
+    three: [...ISOB, ...ADJ1, ISN_T3],
+    angN: 2,
+    adj: [...ISOB, ...ISN_ADJ2],
+    adjCond: '上底の両端の角が等しい'
+  })
+};
+
+const ISN_P2_ROW = {
+  label: '等脚台形【性質】',
+  src: { line: 4, parallel: 1, equal: 1, angle: 2 },
+  art: { poly: 'iso_trap', marks: [...ISOB, ...ISN_ADJ2] },
+  cells: isoNewCells({
+    k: [...ISO_L, ...ADJ2],
+    c2cls: '性質',
+    c0: isnRect([...ISN_ALL, ...ISO_L, ...ADJ2], '平行×1を加える'),
+    c6: isnRect([...ISN_ALL, ...ISO_L, ...ADJ2, ['t', 0, 1, 2], ['t', 3, 2, 2]], '底辺が等しくなり、長方形になる'),
+    three: [...ISOB, ...ISN_ADJ2, ISN_T3],
+    noAng: true
+  })
+};
+
+noteRow(ISN_P1_ROW, '定義+角×1');
+noteRow(ISN_P2_ROW, '定義+角×2');
+
+/* ---------- 8. 長方形（定義1・定理10の11表） ---------- */
+/* 状態 P,V,E,A ＝ 平行・垂直・対辺の等号・角 の数 */
+const RECT_THM = ['2,1,0,0', '2,0,0,1', '1,2,0,0', '0,1,2,0', '0,0,2,1', '0,1,0,2', '1,1,1,0', '1,1,0,1', '1,0,0,2', '1,0,1,1'];
+const rectCls = (P, V, E, A) => {
+  const k = `${P},${V},${E},${A}`;
+  return k === '0,3,0,0' ? '定義' : RECT_THM.includes(k) ? '定理' : '性質';
+};
+
+/* 直角は左下→右上→右下→左上の順。角の印は直角のある頂点を避ける */
+function rectMarks(P, V, E, A, alt, r2) {
+  /* 垂直×3以上は左上・左下・右下の順。r2：垂直×2は左下・右下 */
+  const R = (V >= 3 ? [0, 3, 2, 1] : r2 && V === 2 ? [3, 2] : SQ_RIGHT_ORDER).slice(0, Math.min(V, 4));
+  const m = [];
+  if (P >= 2) m.push(...(E >= 1 || A >= 1 ? PAR35 : ALL_PAR));
+  else if (P === 1) m.push(...(A >= 1 ? [['p', 0, 1, 0.35], ['p', 3, 2, 0.35]] : PAR_BASE25));
+  if (E === 1) m.push(...OPP1);
+  else if (E >= 2) m.push(...OPP2);
+  /* alt：左下と右上を一重線、左上と右下を二重線 */
+  const arcs = alt
+    ? [...(A >= 1 ? [['a', 3, 2, 0, 1], ['a', 1, 0, 2, 1]] : []), ...(A >= 2 ? [['a', 0, 1, 3, 2], ['a', 2, 1, 3, 2]] : [])]
+    : [...(A >= 1 ? DIA1 : []), ...(A >= 2 ? [['a', 1, 0, 2, 2], ['a', 3, 0, 2, 2]] : [])];
+  m.push(...arcs.filter(a => !R.includes(a[1])));
+  m.push(...R.map(i => ALL_RIGHT[i]));
+  return m;
+}
+
+const rectSq = (P, V, E, A, r2) => X('進化', '性質', '正方形', 'square', [
+  ...ALL_TICK1,
+  ...(V >= 3 ? [0, 3, 2, 1] : r2 && V + A === 2 ? [3, 2] : r2 && V + A === 3 ? [3, 0, 2] : SQ_RIGHT_ORDER).slice(0, Math.min(4, V + A)).map(i => ALL_RIGHT[i]),
+  ...(P >= 2 ? SQ_PARL : P === 1 ? [['p', 0, 1, 0.3], ['p', 3, 2, 0.3]] : [])
+], '隣り合う辺が等しくなり、正方形になる');
+
+/* 列番号：0平行×1／2垂直×1／6等号×1（対辺）／7等号×1（隣辺）／11角×1（対角）／12角×1（隣角）。他は斜線 */
+function rectCell(row, i) {
+  const P = row.src.parallel || 0, V = row.src.perp || 0, E = row.src.equal || 0, A = row.src.angle || 0;
+  const keep = (p, v, e, a, cond) => X('強化', rectCls(p, v, e, a), '長方形', 'rect', rectMarks(p, v, e, a, row.alt, row.r2), cond);
+  if (i === 0) return keep(Math.min(P + 1, 2), V, E, A, '平行の条件が増える（長方形のまま）');
+  if (i === 2) return keep(P, V + 1, E, A, '直角の条件が増える（長方形のまま）');
+  if (i === 6) return E >= 2 ? null : keep(P, V, E + 1, A, '対辺が等しいことの明示（長方形のまま）');
+  if (i === 7) return rectSq(P, V, E, A, row.r2);
+  if (i === 11 || i === 12) return (A >= 2 || V >= 3) ? null : keep(P, V, E, A + 1, '角が等しいことの明示（長方形のまま）');
+  return null;
+}
+
+/* 部品の差を「垂直×1」のような文字にする */
+function partsDiff(src, base) {
+  return CARD_ORDER.filter(k => (src[k] || 0) > (base[k] || 0))
+    .map(k => `${CARD_NAMES[k]}×${src[k] - (base[k] || 0)}`).join('＋');
+}
+
+/* arr＝[平行, 垂直, 等号, 角] */
+const rectSrc = (arr) => {
+  const s = { line: 4 };
+  ['parallel', 'perp', 'equal', 'angle'].forEach((k, i) => { if (arr[i]) s[k] = arr[i]; });
+  return s;
+};
+
+function rectTable(title, cls, name, baseArr, extraArrs, alt, r2) {
+  const base = rectSrc(baseArr);
+  const mk = (src, c, note) => {
+    const row = { label: `長方形【${c}】` + (note ? `<br><small>${note}</small>` : ''), src, alt, r2 };
+    row.cells = COLUMNS.map((col, i) => rectCell(row, i));
+    return row;
+  };
+  return {
+    title,
+    art: (row) => ({ poly: 'rect', marks: rectMarks(row.src.parallel || 0, row.src.perp || 0, row.src.equal || 0, row.src.angle || 0, row.alt, row.r2) }),
+    rows: [
+      mk(base, cls, ''),
+      ...extraArrs.map(a => mk(rectSrc(a), '性質', `${name}+${partsDiff(rectSrc(a), base)}`))
+    ]
+  };
+}
+
+const RECT_TABLES = [
+  rectTable('8. 長方形【定義】', '定義', '定義', [0, 3, 0, 0], [[1, 3, 0, 0]]),
+  rectTable('9. 長方形【定理1】', '定理', '定理1', [2, 1, 0, 0], [
+    [2, 2, 0, 0], [2, 1, 0, 1], [2, 1, 0, 2], [2, 1, 1, 0], [2, 1, 1, 1], [2, 1, 1, 2], [2, 1, 2, 0]
+  ], false, true),
+  rectTable('10. 長方形【定理2】', '定理', '定理2', [2, 0, 0, 1], [
+    [2, 0, 0, 2], [2, 0, 1, 1], [2, 0, 1, 2], [2, 0, 2, 1]
+  ], true),
+  rectTable('11. 長方形【定理3】', '定理', '定理3', [1, 2, 0, 0], [[1, 2, 0, 1], [1, 2, 1, 0]]),
+  rectTable('12. 長方形【定理4】', '定理', '定理4', [0, 1, 2, 0], [
+    [1, 1, 2, 0], [1, 1, 2, 1], [1, 1, 2, 2], [0, 1, 2, 1], [0, 1, 2, 2]
+  ]),
+  rectTable('13. 長方形【定理5】', '定理', '定理5', [0, 0, 2, 1], [[1, 0, 2, 1], [1, 0, 2, 2], [0, 0, 2, 2]], true),
+  rectTable('14. 長方形【定理6】', '定理', '定理6', [0, 1, 0, 2], [[1, 1, 0, 2], [1, 1, 1, 2], [0, 1, 1, 2]]),
+  rectTable('15. 長方形【定理7】', '定理', '定理7', [1, 1, 1, 0], [[1, 1, 1, 1]]),
+  rectTable('16. 長方形【定理8】', '定理', '定理8', [1, 1, 0, 1], []),
+  rectTable('17. 長方形【定理9】', '定理', '定理9', [1, 0, 0, 2], [[1, 0, 1, 2]], true),
+  rectTable('18. 長方形【定理10】', '定理', '定理10', [1, 0, 1, 1], [], true)
+];
+
+/* ---------- 9. ひし形（定義1・定理5の6表） ---------- */
+/* 状態 P,E,A ＝ 平行・等号・角 の数（4つの辺が等しいことは常に確定） */
+const RHOMB_THM = ['2,1,0', '1,2,0', '0,1,2', '1,1,1', '0,2,1'];
+const rhCls = (P, E, A) => {
+  const k = `${P},${E},${A}`;
+  return k === '0,3,0' ? '定義' : RHOMB_THM.includes(k) ? '定理' : '性質';
+};
+
+function rhMarks(P, A) {
+  return [
+    ...ALL_TICK1,
+    ...(P >= 2 ? PAR35 : P === 1 ? [['p', 0, 1, 0.35], ['p', 3, 2, 0.35]] : []),
+    ...(A === 1 ? DIA1 : A >= 2 ? DIA2 : [])
+  ];
+}
+
+/* 正方形：直角記号の数は 垂直＋角 の部品数まで（左下・右下・左上・右上の順） */
+const rhSq = (P, V, A, cond) => X('進化', '性質', '正方形', 'square', [
+  ...ALL_TICK1,
+  ...[3, 2, 0, 1].slice(0, Math.min(4, V + A)).map(i => ALL_RIGHT[i]),
+  ...(P >= 2 ? SQ_PARL : P === 1 ? [['p', 0, 1, 0.3], ['p', 3, 2, 0.3]] : [])
+], cond);
+
+/* 列番号：0平行×1／2垂直×1／11角×1（対角）／12角×1（隣角）。他は斜線 */
+function rhCell(row, i) {
+  const P = row.src.parallel || 0, E = row.src.equal || 0, A = row.src.angle || 0;
+  const keep = (p, a, cond) => X('強化', rhCls(p, E, a), 'ひし形', 'rhombus', rhMarks(p, a), cond);
+  if (i === 0) return keep(Math.min(P + 1, 2), A, '平行の条件が増える（ひし形のまま）');
+  if (i === 2) return rhSq(P, 1, A, '1つの角が直角になり、正方形になる');
+  if (i === 11) return A >= 2 ? null : keep(P, A + 1, '対角が等しいことの明示（ひし形のまま）');
+  if (i === 12) return A >= 2 ? null : rhSq(P, 0, A + 1, '隣り合う角が等しくなり、正方形になる');
+  return null;
+}
+
+const rhSrc = (arr) => {
+  const s = { line: 4 };
+  ['parallel', 'equal', 'angle'].forEach((k, i) => { if (arr[i]) s[k] = arr[i]; });
+  return s;
+};
+
+function rhombTable(title, cls, name, baseArr, extraArrs) {
+  const base = rhSrc(baseArr);
+  const mk = (src, c, note) => {
+    const row = { label: `ひし形【${c}】` + (note ? `<br><small>${note}</small>` : ''), src };
+    row.cells = COLUMNS.map((col, i) => rhCell(row, i));
+    return row;
+  };
+  return {
+    title,
+    art: (row) => ({ poly: 'rhombus', marks: rhMarks(row.src.parallel || 0, row.src.angle || 0) }),
+    rows: [
+      mk(base, cls, ''),
+      ...extraArrs.map(a => mk(rhSrc(a), '性質', `${name}+${partsDiff(rhSrc(a), base)}`))
+    ]
+  };
+}
+
+const RHOMB_TABLES = [
+  rhombTable('19. ひし形【定義】', '定義', '定義', [0, 3, 0], [[1, 3, 0], [1, 3, 1], [1, 3, 2], [2, 3, 0], [0, 3, 1], [0, 3, 2]]),
+  rhombTable('20. ひし形【定理1】', '定理', '定理1', [2, 1, 0], [[2, 1, 1], [2, 1, 2], [2, 2, 0], [2, 2, 1], [2, 2, 2]]),
+  rhombTable('21. ひし形【定理2】', '定理', '定理2', [1, 2, 0], [[1, 2, 1], [1, 2, 2]]),
+  rhombTable('22. ひし形【定理3】', '定理', '定理3', [0, 1, 2], [[0, 2, 2]]),
+  rhombTable('23. ひし形【定理4】', '定理', '定理4', [1, 1, 1], []),
+  rhombTable('24. ひし形【定理5】', '定理', '定理5', [0, 2, 1], [])
+];
+
 const UNIFIED_TABLES = [
   { title: '1. 四角形', art: { poly: 'quad_other', marks: [] }, rows: [QUAD_ROW] },
   { title: '2. 台形', art: { poly: 'trap', marks: PAR_BASE }, rows: [TRAP_ROW] },
-  { title: '3. 直角台形', art: rtArt, rows: [
-    RT_DEF_ROW, RT_PROP2_ROW, RT_ANGLE_ROW, RT_V2E1_ROW
-  ] },
+  { title: '3. 直角台形', art: rtArt, rows: [RT_DEF_ROW, RT_THM_ROW, RT_PV2_ROW, RT_PA1_ROW] },
   // 「定理2＋平行×1」（parallel:1, angle:2）は長方形への進化条件として誤りのため除外。
-  { title: '4. 等脚台形', art: { poly: 'iso_trap', marks: ISOB }, rows: [ISO_DEF_ROW, ISO_ANG1_ROW, ISO_E1A1_ROW, ISO_E1A2_ROW] },
-  { title: '5. たこ形', art: { poly: 'kite', marks: KITEB }, rows: [KITE_ROW, KITE_ANG_ROW, KITE_Q_ROW, KITE_P_ROW] },
+  { title: '4. 等脚台形', art: (row) => row.art, rows: [ISN_DEF_ROW, ISN_THM_ROW, ISN_P1_ROW, ISN_P2_ROW] },
+  {
+    title: '5. たこ形',
+    art: (row) => ({
+      poly: 'kite',
+      marks: [
+        ...KITEB,
+        ...(row.src.angle >= 1 ? KT_SIDE : []),
+        ...(row.src.angle >= 2 ? [['a', 0, 1, 3, 1]] : []),
+        ...(row.src.perp >= 1 ? [['r', 0, 1, 3]] : [])
+      ]
+    }),
+    rows: [KITE_ROW, KITE_ANG_ROW, KITE_Q_ROW, KITE_P_ROW]
+  },
   { title: '6. 直角たこ形', art: rkiteArt, rows: [RKITE_DEF_ROW, RKITE_PROP_ROW] },
-  { title: '7. 平行四辺形', art: paraArt, rows: PARA_ROWS }
+  { title: '7. 平行四辺形', art: paraArt, rows: PARA_ROWS },
+  ...RECT_TABLES,
+  ...RHOMB_TABLES
 ];
 
 /* ============================================================
@@ -821,9 +1149,14 @@ function renderCell(cell, row, col) {
 }
 
 function renderTable(t) {
-  const head = COLUMNS.map(c => `<th>${c.t}</th>`).join('');
+  const head = COLUMNS
+    .filter((c, i) => !HIDDEN_COLS.includes(i))
+    .map(c => `<th>${c.t}</th>`)
+    .join('');
   const body = t.rows.map(row => {
-    const tds = COLUMNS.map((col, i) => `<td>${renderCell(row.cells[i], row, col)}</td>`).join('');
+    const tds = COLUMNS.map((col, i) => (
+      HIDDEN_COLS.includes(i) ? '' : `<td>${renderCell(row.cells[i], row, col)}</td>`
+    )).join('');
     const art = typeof t.art === 'function' ? t.art(row) : t.art;
     const fig = art ? renderDiagramArt(art.poly, art.marks) : '';
     return `<tr><td class="origin">${fig}<strong>${row.label}</strong><br>${formatCards(row.src)}</td>${tds}</tr>`;
