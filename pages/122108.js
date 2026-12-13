@@ -253,7 +253,7 @@ function checkCurrentStep(){
   if(currentQuestionIndex===quizData.length-1){
     stopTimerClockAndEvaluate();progressEl.textContent=score===6?HINT_MASTER.status.perfect:HINT_MASTER.status.finished;
     setHintText(`全 6 問中 ${score} 問ノーミス正解！<br><br>${HINT_MASTER.status.sendPrompt}`);
-    updateControlKeysState("finished");updateSendButtonState();
+    updateControlKeysState("finished");
   }else{
     setHintText(currentQuestionWrongCount===0?HINT_MASTER.status.correctFirst:HINT_MASTER.status.correctFixed);
     updateControlKeysState("cleared");
