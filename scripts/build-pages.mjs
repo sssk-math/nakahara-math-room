@@ -35,7 +35,10 @@ for (const [outputName, config] of Object.entries(pages)) {
   if (/\{\{[A-Z_]+\}\}/.test(html)) throw new Error(outputName + ": unresolved placeholder");
   outputs.push({ outputName, html });
 }
+const outputDir = path.join(root, "122");
+await import("node:fs/promises").then(({ mkdir }) => mkdir(outputDir, { recursive: true }));
+
 for (const output of outputs) {
-  await writeFile(path.join(root, output.outputName), output.html, "utf8");
+  await writeFile(path.join(outputDir, output.outputName), output.html, "utf8");
   console.log("Built " + output.outputName);
 }
