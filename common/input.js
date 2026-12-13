@@ -224,7 +224,6 @@ function pressNum(num) {
 
             currentVal += num;
             numberField.value = currentVal;
-            updateSendButtonState();
 
             // 4桁入力された瞬間にバリデーション判定
             if (currentVal.length === 4) {
@@ -250,7 +249,6 @@ function completeInput(value) {
             tooltip.classList.remove('show');
             numberField.blur();
             console.log('確定した番号: ' + value);
-            updateSendButtonState();
         }
 
 function pressClear() {
@@ -267,7 +265,6 @@ function pressClear() {
             }
             errorDisplay.style.display = 'none';
             isConfirmed = false;
-            updateSendButtonState();
         }
 
 function updateControlKeysState(state) {
