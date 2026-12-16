@@ -1419,9 +1419,9 @@ const PAGES = [
     kind: 'q', word: '答え', title: '◆ 移動の組み合わせ ◆', fig: 'c32',
     q: '<span class="it">(4) ㋐を㋒に移動させるには？<br>例　㋐→平行→㋖→O回転→㋒</span>',
     steps: [
-      '㋐を点Pを回転の中心として<br>反時計回りに90°回転移動すると、<br>㋒に重なります。',
-      '他にも、㋐を直線QSを対称の軸として<br>対称移動して㋔に移動、<br>さらに平行移動すると㋒に重なります。',
-      'また、㋐を点Qを回転の中心として<br>時計回りに90°回転移動して㋕、<br>さらに点Rを回転の中心として<br>時計回りに90°回転移動して㋗、<br>点Sを回転の中心として時計回りに<br>90°回転移動すると、㋒に重なります。'
+      '㋐→P回転→㋒',
+      '㋐→QS対称→㋔→平行→㋒',
+      '㋐→Q回転→㋕→R回転→㋗→S回転→㋒'
     ]
   },
   {
@@ -1551,7 +1551,7 @@ function revealLabel(page) {
     return word + 'を見る';
   }
   if (step >= total) {
-    return word + 'は以上です';
+    return 'もう一度';
   }
   return '次の' + word + 'を見る';
 }
@@ -1589,22 +1589,28 @@ function render() {
 
   const total = page.kind === 'q' ? page.steps.length : 0;
   revealBtn.style.visibility = total > 0 ? 'visible' : 'hidden';
-  revealBtn.disabled = step >= total;
+  revealBtn.disabled = false;
   revealBtn.textContent = revealLabel(page);
   stage.scrollTop = 0;
 }
 
 function revealNext() {
   const page = PAGES[pageIndex];
-  if (page.kind === 'q' && step < page.steps.length) {
-    step++;
-    const page2 = PAGES[pageIndex];
-    applySteps(page2);
-    renderAnswers(page2);
-    const total = page2.steps.length;
-    revealBtn.disabled = step >= total;
-    revealBtn.textContent = revealLabel(page2);
+  if (page.kind !== 'q' || page.steps.length === 0) {
+    return;
   }
+  if (step >= page.steps.length) {
+    // 最後まで見たら、最初に戻してもう一度見られるようにする
+    step = 0;
+    render();
+    return;
+  }
+  step++;
+  const page2 = PAGES[pageIndex];
+  applySteps(page2);
+  renderAnswers(page2);
+  revealBtn.disabled = false;
+  revealBtn.textContent = revealLabel(page2);
 }
 
 function go(delta) {
