@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>文字式の加減（Step8【Final】：文字式の和差）</title>
+    <title>122108.文字式の加減のまとめ</title>
     <script>
         /* ==========================================================================
            1. MathJaxの基本設定
@@ -877,7 +877,7 @@
             font-size: 18px;
             color: #888;
         }
-        /* --- 検定画面：問題選択モード中はタイマー等を見た目だけ残してグレーアウト --- */
+        /* 問題選択の演習ではタイマーを使用しないため、タイマー欄を非表示にする */
         .practice-disabled {
             opacity: 0.4;
             pointer-events: none;
@@ -1099,10 +1099,10 @@
 <body>
     <div id="app-container">
         <div id="screen-start" class="app-screen start-screen">
-            <div class="version-label">ver.21</div>
+            <div class="version-label">ver.2.07</div>
             <div class="start-title" style="text-align:center;">
                 <div class="start-title-main">文字式の加減</div>
-                <div class="start-title-sub">Step1：同類項の和</div>
+                <div class="start-title-sub">122108.文字式の加減のまとめ</div>
             </div>
             <div class="start-number-area">
 <div class="number-field-wrapper" id="wrapper-area">
@@ -1136,7 +1136,7 @@
             </div>
             </div>
             <div class="start-menu">
-                <button class="start-menu-btn" onclick="showScreen('screen-mondai'); renderMondaiGrid();">📚 問題選択</button>
+                <button class="start-menu-btn" onclick="openMondaiScreen()">📚 問題選択</button>
                 <button class="start-menu-btn" onclick="enterKenteiScreen()">📝 検定</button>
                 <button class="start-menu-btn" onclick="showScreen('screen-kiroku'); renderKirokuScreen();">🏆 記録</button>
                 <button class="start-menu-btn" onclick="showScreen('screen-settei')">⚙️ 設定</button>
@@ -1145,7 +1145,7 @@
 
         <div id="screen-mondai" class="app-screen" style="display:none;">
             <div class="sub-screen-header">
-                <h1>📚 問題選択</h1>
+                <h1>📚問題選択 <span id="mondai-round-info" style="font-size:14px; font-weight:bold; margin-left:8px; vertical-align:middle;">1周目</span></h1>
             </div>
             <div id="mondai-grid-wrap" class="mondai-grid is-122108"></div>
             <div style="text-align:center; margin-top:8px;">
@@ -1158,7 +1158,7 @@
             <div class="kiroku-cards">
                 <div class="kiroku-card">
                     <div class="kiroku-card-label">問題選択：クリア問題数</div>
-                    <div class="kiroku-card-value" id="kiroku-mondai-count">★：0問／☆：0問</div>
+                    <div class="kiroku-card-value" id="kiroku-mondai-count">1周目　★：0問／☆：0問</div>
                 </div>
                 <div class="kiroku-card">
                     <div class="kiroku-card-label">検定：ベストタイム</div>
@@ -1191,6 +1191,16 @@
             </div>
         </div>
 
+        <div id="round-confirm-modal" class="reset-confirm-overlay" style="display:none;">
+            <div class="reset-confirm-box">
+                <div class="reset-confirm-message">新しい周回に入りますか？<br>前の周回には戻れません</div>
+                <div class="reset-confirm-buttons">
+                    <button class="reset-confirm-cancel" onclick="cancelNewRound()">いいえ</button>
+                    <button class="reset-confirm-ok" onclick="confirmNewRound()">はい</button>
+                </div>
+            </div>
+        </div>
+
         <div id="screen-kentei" class="app-screen" style="display:none;">
         <header>
             <div class="title-bar">
@@ -1219,7 +1229,7 @@
                     <div class="question-wrapper">
                         <span class="question-text">次の計算をしなさい。</span>
                         <span id="countdown-timer" style="display:none; color:#e57373; font-weight:bold; margin-left:15px; font-size:18px;"></span>
-                        <span class="progress" id="progress">スタートボタンを押してください。</span>
+                        <span class="progress" id="progress">第 - 問 / 全 6 問</span>
                     </div>
                     <div class="formula-display" id="formula-box"></div>
 
@@ -1539,9 +1549,7 @@
                 visibleScreen.id === 'screen-kentei' &&
                 practiceMode && isCompleted) {
                 e.preventDefault();
-                exitPracticeMode();
-                showScreen('screen-mondai');
-                renderMondaiGrid();
+                recordPracticeResult();
                 return;
             }
 
@@ -1654,6 +1662,8 @@
         let practiceMode              = false;
         let practiceCurrentIndex      = null;
         let practiceProgress          = [];   // 0=未挑戦, 1=ミスありクリア, 2=ノーミスクリア（★）
+        let roundState                 = null;
+        const ROUND_STORAGE_KEY        = 'mojishiki_kagen_step8_round_state_v1';
         let savedQuizData              = null;
         let savedCurrentQuestionIndex  = 0;
         let savedTimerDisplayText      = null;
@@ -1768,10 +1778,10 @@ function showStartLayout() {
             if (numberField) numberField.disabled = false;
             gameStarted = false;
             isCompleted = false;
-            progressEl.textContent = "スタートボタンを押してください";
+            progressEl.textContent = "第 - 問 / 全 6 問";
             formulaBox.innerHTML = practiceMode
                 ? `<span style="color:#aaa; font-size:24px;">【スタート】を押して挑戦しよう</span>`
-                : `<span style="color:#aaa; font-size:24px;">生徒番号を入力→【スタート】</span>`;
+                : `<span style="color:#aaa; font-size:24px;">【スタート(Enter)】で開始</span>`;
             document.getElementById('hint-text').innerHTML = "目指せ！パーフェクト！";
             formulationWrongCount = 0; expressionWrongCount = 0; totalWrongCount = 0;
             isStepMode = false; currentStep = 1; activeEditorId = 'math-editor-answer';
@@ -1860,9 +1870,13 @@ function confirmReset() {
 
 function goBackFromKentei() {
             if (practiceMode) {
-                exitPracticeMode();
-                showScreen('screen-mondai');
-                renderMondaiGrid();
+                if (isCompleted) {
+                    recordPracticeResult();
+                } else {
+                    exitPracticeMode();
+                    showScreen('screen-mondai');
+                    renderMondaiGrid();
+                }
             } else {
                 showScreen('screen-start');
             }
@@ -2524,7 +2538,7 @@ function loadQuestion() {
             document.getElementById('math-preview-answer').innerHTML='<span style="color:#adb5bd; font-size:16px;">ここに答えを入力</span>';
             updateInputWidths(); updateControlKeysState('playing');
             const q=quizData[currentQuestionIndex];
-            progressEl.textContent=practiceMode?`問題 ${practiceCurrentIndex+1} / ${FIXED_PROBLEMS.length}`:`第 ${currentQuestionIndex+1} 問 / 全 6 問`;
+            progressEl.textContent=practiceMode?'問題 '+(((roundState ? roundState.currentRound : 1)-1)*320+practiceCurrentIndex+1)+' / 全 '+((roundState ? roundState.currentRound : 1)*320)+' 問':`第 ${currentQuestionIndex+1} 問 / 全 6 問`;
             formulaBox.innerHTML=q.html; updateMathJax([formulaBox]);
             document.getElementById('hint-text').innerHTML=practiceMode?HINT_MASTER.status.initial:'目指せ！パーフェクト！';
             setTimeout(()=>{focusDefaultNode('math-editor-formulation');refreshMathJaxPreview();},50);
@@ -2852,56 +2866,9 @@ function saveKenteiRecords() {
             } catch (e) { /* 保存失敗時は何もしない */ }
         }
 
-function renderKirokuScreen() {
-            const perfectCount = practiceProgress.filter(s => s === 2).length;
-            const mistakeCount = practiceProgress.filter(s => s === 1).length;
-            const mondaiCountEl = document.getElementById('kiroku-mondai-count');
-            if (mondaiCountEl) mondaiCountEl.textContent = `★：${perfectCount}問／☆：${mistakeCount}問`;
 
-            const bestTimeEl = document.getElementById('kiroku-best-time');
-            if (bestTimeEl) bestTimeEl.textContent = (bestNormalTimeMs !== null) ? formatMs(bestNormalTimeMs) : '--:--.-';
 
-            const streakEl = document.getElementById('kiroku-streak');
-            if (streakEl) streakEl.textContent = `現在：${correctStreakCount}問／最高：${maxStreakCount}問`;
-        }
 
-function loadPracticeProgress() {
-            try {
-                // まず122108専用キーを優先して読み込む
-                const currentRaw = localStorage.getItem(PRACTICE_PROGRESS_KEY);
-                if (currentRaw) {
-                    const currentData = JSON.parse(currentRaw);
-                    if (Array.isArray(currentData) && currentData.length === FIXED_PROBLEMS.length) {
-                        practiceProgress = currentData;
-                        return;
-                    }
-                }
-
-                // 旧キーは122101と共有されていたため、122108の320問分と
-                // 長さが一致するデータだけを専用キーへコピーする。旧キーは削除しない。
-                const legacyRaw = localStorage.getItem(LEGACY_PRACTICE_PROGRESS_KEY);
-                if (legacyRaw) {
-                    const legacyData = JSON.parse(legacyRaw);
-                    if (Array.isArray(legacyData) && legacyData.length === FIXED_PROBLEMS.length) {
-                        practiceProgress = legacyData;
-                        localStorage.setItem(PRACTICE_PROGRESS_KEY, JSON.stringify(legacyData));
-                        return;
-                    }
-                }
-            } catch (e) { /* 読み込み・移行失敗時は既存データを削除せず初期化 */ }
-            practiceProgress = new Array(FIXED_PROBLEMS.length).fill(0);
-        }
-
-function savePracticeProgress() {
-            try {
-                localStorage.setItem(PRACTICE_PROGRESS_KEY, JSON.stringify(practiceProgress));
-            } catch (e) { /* 保存失敗時は何もしない */ }
-        }
-
-function resetPracticeProgress() {
-            practiceProgress = new Array(FIXED_PROBLEMS.length).fill(0);
-            savePracticeProgress();
-        }
 
 function getMondaiGridFocusIndex() {
             const allCompleted = practiceProgress.length === FIXED_PROBLEMS.length
@@ -2922,62 +2889,13 @@ function getMondaiGridFocusIndex() {
             return focusIndex;
         }
 
-function renderMondaiGrid() {
-            const wrap = document.getElementById('mondai-grid-wrap');
-            if (!wrap) return;
-
-            let html = '';
-            for (let i = 0; i < FIXED_PROBLEMS.length; i++) {
-                const status = practiceProgress[i] || 0;
-                const unlocked = (i === 0) || (practiceProgress[i - 1] >= 1);
-
-                let cellClass = 'grid-cell';
-                let starHtml = '';
-                if (!unlocked) {
-                    cellClass += ' locked';
-                } else if (status === 2) {
-                    cellClass += ' star-perfect';
-                    starHtml = '<span class="grid-cell-star star-perfect-mark">★</span>';
-                } else if (status === 1) {
-                    cellClass += ' star-mistake';
-                    starHtml = '<span class="grid-cell-star star-mistake-mark">☆</span>';
-                } else {
-                    cellClass += ' available';
-                }
-
-                const disabledAttr = unlocked ? '' : 'disabled';
-                const onclickAttr = unlocked ? `onclick="startPractice(${i})"` : '';
-
-                html += `<button type="button" class="${cellClass}" ${onclickAttr} ${disabledAttr}>`
-                      +   `${starHtml}<span class="grid-cell-num">${i + 1}</span>`
-                      +   `<span class="grid-cell-formula">${FIXED_PROBLEMS[i].html}</span>`
-                      + `</button>`;
-            }
-            wrap.innerHTML = html;
-
-            const focusIndex = getMondaiGridFocusIndex();
-            const focusTarget = wrap.querySelectorAll('.grid-cell')[focusIndex];
-            if (focusTarget) {
-                focusTarget.focus();
-                focusTarget.scrollIntoView({ block: 'nearest' });
-            }
-
-            updateMathJax([wrap]);
-        }
 
 function startPractice(index) {
             if (!practiceMode) {
                 savedQuizData = quizData;
                 savedCurrentQuestionIndex = currentQuestionIndex;
-
-                const timerDisplayEl = document.getElementById('timer-display');
-                const bestDisplayEl = document.getElementById('best-normal-display');
-                savedTimerDisplayText = timerDisplayEl ? timerDisplayEl.innerText : null;
-                savedBestDisplayText = bestDisplayEl ? bestDisplayEl.innerText : null;
-                if (timerDisplayEl) timerDisplayEl.innerText = '⏱️ --:--.-';
-                if (bestDisplayEl) bestDisplayEl.innerText = 'ベストタイム(6問): --:--.-';
             }
-            practiceMode = true;
+practiceMode = true;
             practiceCurrentIndex = index;
             quizData = [FIXED_PROBLEMS[index]];
             currentQuestionIndex = 0;
@@ -2990,51 +2908,35 @@ function startPractice(index) {
         }
 
 function exitPracticeMode() {
-            practiceMode = false;
+            // 問題選択の演習を終えて開始画面へ戻る場合は「問題選択」にフォーカスする
+            lastStartMenuIndex = 0;
+            clearInterval(questionTimerId);
+practiceMode = false;
             practiceCurrentIndex = null;
             quizData = savedQuizData || generateQuizData();
             currentQuestionIndex = savedCurrentQuestionIndex || 0;
             gameStarted = false;
             isCompleted = false;
 
-            const timerDisplayEl = document.getElementById('timer-display');
-            const bestDisplayEl = document.getElementById('best-normal-display');
-            if (timerDisplayEl && savedTimerDisplayText !== null) timerDisplayEl.innerText = savedTimerDisplayText;
-            if (bestDisplayEl && savedBestDisplayText !== null) bestDisplayEl.innerText = savedBestDisplayText;
-
             const timerArea = document.getElementById('timer-container-area');
             if (timerArea) timerArea.classList.remove('practice-disabled');
-
             showStartLayout();
         }
 
-function saveCurrentPracticeResult() {
-            const idx = practiceCurrentIndex;
-            if (idx === null || idx === undefined) return;
-            const star = (currentQuestionWrongCount > 0 || isStepMode) ? 1 : 2;
-            const prev = practiceProgress[idx] || 0;
-            practiceProgress[idx] = Math.max(prev, star);
-            savePracticeProgress();
-        }
 
 function recordPracticeResult() {
+            if (!practiceMode || !isCompleted) return;
             saveCurrentPracticeResult();
+            const allPerfect = isCurrentRoundAllPerfect();
             exitPracticeMode();
-            showScreen('screen-mondai');
-            renderMondaiGrid();
-        }
-
-function advancePracticeToNext() {
-            saveCurrentPracticeResult();
-            const nextIndex = practiceCurrentIndex + 1;
-            if (nextIndex < FIXED_PROBLEMS.length) {
-                startPractice(nextIndex);
+            if (allPerfect) {
+                showScreen('screen-start');
             } else {
-                exitPracticeMode();
                 showScreen('screen-mondai');
                 renderMondaiGrid();
             }
         }
+
 
 
 
@@ -3123,8 +3025,8 @@ function build122108Question(patternId, values) {
   const formulation = "(" + firstExpr + ")" + (isAdd ? "+" : "-") + "(" + secondExpr + ")";
   return { html, formulation, intermediate, ansStep: intermediate, answer, pattern: String(patternId), group: 0, coefficients: { A, B, C, D } };
 }
-function build122108Problems() {
-  const random = make122108Random(122108320);
+function build122108Problems(seed = 122108320) {
+  const random = make122108Random(seed);
   const used = new Set();
   const problems = [];
   function tupleFor(group) {
@@ -3178,7 +3080,263 @@ function generateQuizData() {
   return [p1, ...candidates.slice(0,5).map(item => build122108Question(item.id,item.values))];
 }
 
-const FIXED_PROBLEMS = build122108Problems();
+let FIXED_PROBLEMS = build122108Problems();
+
+function isCurrentRoundAllPerfect() {
+    return Array.isArray(practiceProgress) && practiceProgress.length === 320
+        && practiceProgress.every(function(status) { return status === 2; });
+}
+function updateCurrentRoundRecord() {
+    if (!roundState) return;
+    if (!Array.isArray(roundState.roundRecords)) roundState.roundRecords = [];
+    var perfectCount = practiceProgress.filter(function(status) { return status === 2; }).length;
+    var mistakeCount = practiceProgress.filter(function(status) { return status === 1; }).length;
+    var record = roundState.roundRecords.find(function(item) { return item.round === roundState.currentRound; });
+    if (!record) {
+        record = { round: roundState.currentRound, perfectCount: 0, mistakeCount: 0 };
+        roundState.roundRecords.push(record);
+    }
+    record.perfectCount = perfectCount;
+    record.mistakeCount = mistakeCount;
+    roundState.completed = isCurrentRoundAllPerfect();
+}
+function loadPracticeProgress() {
+    var migratedProgress = new Array(320).fill(0);
+    try {
+        var savedRoundRaw = localStorage.getItem(ROUND_STORAGE_KEY);
+        if (savedRoundRaw) {
+            var savedRound = JSON.parse(savedRoundRaw);
+            if (savedRound && savedRound.schemaVersion === 1
+                && Number.isInteger(savedRound.currentRound) && savedRound.currentRound >= 1
+                && Array.isArray(savedRound.questions) && savedRound.questions.length === 320
+                && Array.isArray(savedRound.progress) && savedRound.progress.length === 320
+                && savedRound.questions.every(function(q) {
+                    return q && typeof q.html === 'string' && typeof q.formulation === 'string'
+                        && typeof q.answer === 'string' && q.coefficients;
+                })) {
+                roundState = savedRound;
+                if (!Array.isArray(roundState.roundRecords)) roundState.roundRecords = [];
+                FIXED_PROBLEMS = roundState.questions;
+                practiceProgress = roundState.progress.map(function(value) {
+                    return value === 2 ? 2 : value === 1 ? 1 : 0;
+                });
+                updateCurrentRoundRecord();
+                savePracticeProgress();
+                return;
+            }
+        }
+    } catch (e) {
+        // 新形式の読み込みに失敗しても、既存データは削除しない
+    }
+    try {
+        var currentRaw = localStorage.getItem(PRACTICE_PROGRESS_KEY);
+        var currentData = currentRaw ? JSON.parse(currentRaw) : null;
+        if (Array.isArray(currentData) && currentData.length === 320) {
+            migratedProgress = currentData.map(function(value) {
+                return value === 2 ? 2 : value === 1 ? 1 : 0;
+            });
+        } else {
+            var legacyRaw = localStorage.getItem(LEGACY_PRACTICE_PROGRESS_KEY);
+            var legacyData = legacyRaw ? JSON.parse(legacyRaw) : null;
+            if (Array.isArray(legacyData) && legacyData.length === 320) {
+                migratedProgress = legacyData.map(function(value) {
+                    return value === 2 ? 2 : value === 1 ? 1 : 0;
+                });
+            }
+        }
+    } catch (e) {
+        // 読み込み失敗時は初期状態を利用し、旧データには触れない
+    }
+    roundState = {
+        schemaVersion: 1,
+        currentRound: 1,
+        questions: FIXED_PROBLEMS,
+        progress: migratedProgress,
+        roundRecords: [],
+        completed: false
+    };
+    practiceProgress = migratedProgress;
+    updateCurrentRoundRecord();
+    savePracticeProgress();
+}
+function savePracticeProgress() {
+    if (!roundState) return;
+    try {
+        roundState.questions = FIXED_PROBLEMS;
+        roundState.progress = practiceProgress.slice();
+        updateCurrentRoundRecord();
+        localStorage.setItem(ROUND_STORAGE_KEY, JSON.stringify(roundState));
+    } catch (e) {
+        // 保存に失敗しても旧保存キーを変更・削除しない
+    }
+}
+function resetPracticeProgress() {
+    FIXED_PROBLEMS = build122108Problems(122108320);
+    practiceProgress = new Array(320).fill(0);
+    roundState = {
+        schemaVersion: 1,
+        currentRound: 1,
+        questions: FIXED_PROBLEMS,
+        progress: practiceProgress.slice(),
+        roundRecords: [],
+        completed: false
+    };
+    savePracticeProgress();
+    var roundInfo = document.getElementById('mondai-round-info');
+    if (roundInfo) roundInfo.textContent = '1周目';
+}
+function renderMondaiGrid() {
+    var wrap = document.getElementById('mondai-grid-wrap');
+    if (!wrap) return;
+    var roundInfo = document.getElementById('mondai-round-info');
+    if (roundInfo && roundState) {
+        var firstNumber = (roundState.currentRound - 1) * 320 + 1;
+        var lastNumber = roundState.currentRound * 320;
+        roundInfo.textContent = roundState.currentRound + '周目';
+    }
+    var html = '';
+    for (var i = 0; i < FIXED_PROBLEMS.length; i++) {
+        var status = practiceProgress[i] || 0;
+        var unlocked = i === 0 || practiceProgress[i - 1] >= 1;
+        var cellClass = 'grid-cell';
+        var starHtml = '';
+        if (!unlocked) {
+            cellClass += ' locked';
+        } else if (status === 2) {
+            cellClass += ' star-perfect';
+            starHtml = '<span class="grid-cell-star star-perfect-mark">★</span>';
+        } else if (status === 1) {
+            cellClass += ' star-mistake';
+            starHtml = '<span class="grid-cell-star star-mistake-mark">☆</span>';
+        } else {
+            cellClass += ' available';
+        }
+        var disabledAttr = unlocked ? '' : 'disabled';
+        var onclickAttr = unlocked ? 'onclick="startPractice(' + i + ')"' : '';
+        var globalNumber = (roundState.currentRound - 1) * 320 + i + 1;
+        html += '<button type="button" class="' + cellClass + '" ' + onclickAttr + ' ' + disabledAttr + '>'
+            + starHtml + '<span class="grid-cell-num">' + globalNumber + '</span>'
+            + '<span class="grid-cell-formula">' + FIXED_PROBLEMS[i].html + '</span></button>';
+    }
+    wrap.innerHTML = html;
+    var focusIndex = getMondaiGridFocusIndex();
+    var focusTarget = wrap.querySelectorAll('.grid-cell')[focusIndex];
+    if (focusTarget) {
+        focusTarget.focus();
+        focusTarget.scrollIntoView({ block: 'nearest' });
+    }
+    updateMathJax([wrap]);
+}
+function saveCurrentPracticeResult() {
+            if (!practiceMode || !isCompleted) return;
+            const idx = practiceCurrentIndex;
+            if (idx === null || idx === undefined) return;
+            const star = (currentQuestionWrongCount > 0 || isStepMode) ? 1 : 2;
+            const prev = practiceProgress[idx] || 0;
+            practiceProgress[idx] = Math.max(prev, star);
+            savePracticeProgress();
+        }
+function advancePracticeToNext() {
+    saveCurrentPracticeResult();
+    var nextIndex = practiceCurrentIndex + 1;
+    if (nextIndex < FIXED_PROBLEMS.length) {
+        startPractice(nextIndex);
+    } else {
+        var roundIsPerfect = isCurrentRoundAllPerfect();
+        exitPracticeMode();
+        if (roundIsPerfect) {
+            showScreen('screen-start');
+        } else {
+            showScreen('screen-mondai');
+            renderMondaiGrid();
+        }
+    }
+}
+function renderKirokuScreen() {
+    if (roundState) updateCurrentRoundRecord();
+    var perfectCount = practiceProgress.filter(function(status) { return status === 2; }).length;
+    var mistakeCount = practiceProgress.filter(function(status) { return status === 1; }).length;
+    var totalPerfectCount = roundState && Array.isArray(roundState.roundRecords)
+        ? roundState.roundRecords.reduce(function(sum, record) { return sum + (Number(record.perfectCount) || 0); }, 0)
+        : perfectCount;
+    var mondaiCountEl = document.getElementById('kiroku-mondai-count');
+    if (mondaiCountEl) mondaiCountEl.textContent = (roundState ? roundState.currentRound : 1)
+        + '周目　★：' + totalPerfectCount + '問／☆：' + mistakeCount + '問';
+    var bestTimeEl = document.getElementById('kiroku-best-time');
+    if (bestTimeEl) bestTimeEl.textContent = bestNormalTimeMs !== null ? formatMs(bestNormalTimeMs) : '--:--.-';
+    var streakEl = document.getElementById('kiroku-streak');
+    if (streakEl) streakEl.textContent = '現在：' + correctStreakCount + '問／最高：' + maxStreakCount + '問';
+}
+
+
+function questionKey122108(q) {
+    return q.pattern + '|' + [q.coefficients.A, q.coefficients.B, q.coefficients.C, q.coefficients.D].join(',');
+}
+function makeNextRoundQuestions() {
+    var previousKeys = new Set(roundState.usedQuestionKeys || []);
+    if (previousKeys.size === 0) {
+        (roundState.questions || []).forEach(function(q) { previousKeys.add(questionKey122108(q)); });
+    }
+    var bestQuestions = null;
+    var bestNewCount = -1;
+    for (var attempt = 0; attempt < 6; attempt++) {
+        var seed = (Date.now() + Math.floor(Math.random() * 0x7fffffff) + attempt * 7919) >>> 0;
+        var candidate = build122108Problems(seed);
+        var newCount = candidate.reduce(function(count, q) {
+            return count + (previousKeys.has(questionKey122108(q)) ? 0 : 1);
+        }, 0);
+        if (newCount > bestNewCount) {
+            bestQuestions = candidate;
+            bestNewCount = newCount;
+        }
+        if (newCount === 320) break;
+    }
+    return bestQuestions || build122108Problems((Date.now() ^ 0x122108) >>> 0);
+}
+function beginNextRound() {
+    if (!roundState || !isCurrentRoundAllPerfect()) return;
+    if (!Array.isArray(roundState.usedQuestionKeys)) roundState.usedQuestionKeys = [];
+    (roundState.questions || []).forEach(function(q) {
+        var key = questionKey122108(q);
+        if (!roundState.usedQuestionKeys.includes(key)) roundState.usedQuestionKeys.push(key);
+    });
+    var nextQuestions = makeNextRoundQuestions();
+    roundState.currentRound += 1;
+    roundState.questions = nextQuestions;
+    roundState.progress = new Array(320).fill(0);
+    roundState.completed = false;
+    FIXED_PROBLEMS = nextQuestions;
+    practiceProgress = roundState.progress.slice();
+    savePracticeProgress();
+}
+function openMondaiScreen() {
+            // 問題選択へ進む直前に進捗から完了状態を再計算し、保存フラグとのずれを補正する
+            if (roundState) {
+                updateCurrentRoundRecord();
+                savePracticeProgress();
+            }
+            if (roundState && isCurrentRoundAllPerfect()) {
+                const modal = document.getElementById('round-confirm-modal');
+                if (modal) modal.style.display = 'flex';
+                return;
+            }
+            showScreen('screen-mondai');
+            renderMondaiGrid();
+        }
+function cancelNewRound() {
+    var modal = document.getElementById('round-confirm-modal');
+    if (modal) modal.style.display = 'none';
+    showScreen('screen-mondai');
+    renderMondaiGrid();
+}
+function confirmNewRound() {
+    var modal = document.getElementById('round-confirm-modal');
+    if (modal) modal.style.display = 'none';
+    beginNextRound();
+    showScreen('screen-mondai');
+    renderMondaiGrid();
+}
+
 </script>
 </body>
 </html>
