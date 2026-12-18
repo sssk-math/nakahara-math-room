@@ -1898,6 +1898,7 @@
         'A-point': '2点から等しい距離の点の集まり',
         'A-fold': '頂点を重ねるときの折り目',
         'A-quarter': '線分の4等分線',
+        'A-center': '3点を通る円の中心',
         'B-point': '2辺から等しい距離の点の集まり',
         'B-fold': '辺を重ねるときの折り目',
         'B-quarter': '角の4等分線',
@@ -2961,9 +2962,47 @@ function isCurrentStageEmpty() {
         };
     }
 
+    /* --- 手順の部品：3点を通る円の中心（2本の垂直二等分線→交点）。どの2本でも、どちらの端からでもOK --- */
+    function stepsCircumcenter(pts, O) {
+        const idx = p => pts.findIndex(X => dist(p, X) < 8);
+        const sameChord = (i, j, k, l) => (i === k && j === l) || (i === l && j === k);
+        const arcFirst = (base) => (op, M) => {
+            if (op.t !== 'c') return false;
+            const i = idx(op.p);
+            if (i < 0) return false;
+            return pts.some((Y, j) => {
+                if (j === i || op.r <= dist(op.p, Y) / 2 + 5) return false;
+                return base === 0 || !sameChord(i, j, idx(M[0].p), idx(M[1].p));
+            });
+        };
+        const arcSecond = (base) => (op, M) => {
+            if (op.t !== 'c') return false;
+            const i = idx(M[base].p), j = idx(op.p);
+            if (i < 0 || j < 0 || i === j) return false;
+            if (base === 3 && sameChord(i, j, idx(M[0].p), idx(M[1].p))) return false;
+            return op.r > dist(pts[i], pts[j]) / 2 + 5 && eq(op.r, M[base].r) && arcCrossCount(M[base], op) >= 2;
+        };
+        const bisector = (base) => (op, M) => {
+            if (op.t !== 'l') return false;
+            const P = M[base].p, Q = M[base + 1].p;
+            const mid = V((P.x + Q.x) / 2, (P.y + Q.y) / 2);
+            const d = unit(op.a, op.b);
+            return Math.abs(dot(d, unit(P, Q))) < 0.04 && offL(mid, op.a, d) < 6;
+        };
+        return [
+            { hint: '3点のうち1点を中心に、他の1点までの距離の半分より大きい半径の弧をかこう。', pred: arcFirst(0) },
+            { hint: '弧の中心とは別の1点を中心に、さっきと同じ半径の弧をかこう。2つの弧が交わるようにね。', sameR: true, pred: arcSecond(0) },
+            { hint: '2つの弧の交点を2つとも通る直線を引こう。', pred: bisector(0) },
+            { hint: '1本目とは別の2点を選んで、同じように弧をかこう。', pred: arcFirst(3) },
+            { hint: 'もう一方の点を中心に、さっきと同じ半径の弧をかこう。2つの弧が交わるようにね。', sameR: true, pred: arcSecond(3) },
+            { hint: '2つの弧の交点を2つとも通る直線を引こう。', pred: bisector(3) },
+            stepMark(O, '2本の垂直二等分線の交点をタップして、中心Oをとろう。')
+        ];
+    }
+
     /* --- 問題の種類（グループごと） --- */
     const PROBLEM_TYPES = {
-        A: ['A-mid', 'A-point', 'A-fold', 'A-quarter'],
+        A: ['A-mid', 'A-point', 'A-fold', 'A-quarter', 'A-center'],
         B: ['B-point', 'B-fold', 'B-quarter'],
         C: ['C-dist', 'C-height', 'C-para']
     };
@@ -3066,6 +3105,37 @@ function isCurrentStageEmpty() {
                         stepMarkAny([P, Q, R], marks)
                     ]),
                 targets: [{ p: P, label: 'P' }, { p: Q, label: 'Q' }, { p: R, label: 'R' }]
+            };
+        },
+
+        /* ① 3点を通る円の中心（2本の垂直二等分線の交点） */
+        'A-center': function (rnd) {
+            const O = V(rr(rnd, 170, 420), rr(rnd, 125, 185));
+            const R = rr(rnd, 75, 100);
+            const g1 = rr(rnd, 80, 150);
+            const g2 = rr(rnd, 80, 150);
+            const g3 = 360 - g1 - g2;
+            if (g3 < 80 || g3 > 150) return null;
+            const t0 = rr(rnd, 0, 360);
+            const A = polar(O, t0 * RAD, R);
+            const B = polar(O, (t0 + g1) * RAD, R);
+            const C = polar(O, (t0 + g1 + g2) * RAD, R);
+            const lab = (p, name) => {
+                const u = unit(O, p);
+                return [p, name, Math.round(u.x * 14) - 4, Math.round(u.y * 14) + 5];
+            };
+            return {
+                g: 'A', type: 'A-center',
+                hintLines: [hintBisectorLine(A, B), hintBisectorLine(B, C)],
+                text: oneOf([
+                    '3点A、B、Cを通る円の中心Oを作図しなさい。',
+                    '円周上の3点A、B、Cがある。この円の中心Oを作図しなさい。'
+                ], rnd),
+                pts: [A, B, C],
+                segs: [],
+                labels: [lab(A, 'A'), lab(B, 'B'), lab(C, 'C')],
+                steps: stepsCircumcenter([A, B, C], O),
+                target: O, ansLabel: 'O'
             };
         },
 
