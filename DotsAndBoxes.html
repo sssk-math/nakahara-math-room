@@ -171,7 +171,9 @@
         #undo-btn:hover { background-color: #5a6268; }
         #undo-btn:disabled { background-color: #cccccc; cursor: not-allowed; box-shadow: none; }
     </style>
-</head>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>#net-panel button{padding:8px;margin:3px} #net-code{width:90px;font-size:20px} #net-room{font-size:24px;font-weight:bold} [hidden]{display:none!important}</style></head>
 <body>
 
     <div class="wrapper">
@@ -197,11 +199,11 @@
                     <h3>対戦モード</h3>
                     <div class="radio-group">
                         <label><input type="radio" name="game-mode" value="pvp" checked onchange="toggleModeSettings()"> 2人対戦</label>
-                        <label><input type="radio" name="game-mode" value="cpu" onchange="toggleModeSettings()"> VS CPU</label>
+                        <label><input type="radio" name="game-mode" value="cpu" onchange="toggleModeSettings()"> VS CPU</label><label><input type="radio" name="game-mode" value="net" onchange="toggleModeSettings()"> 通信対戦</label>
                     </div>
                 </div>
 
-                <div class="panel-section" id="turn-section" style="opacity: 0.5;">
+                <div class="panel-section" id="net-panel" hidden><h3>通信対戦</h3><div id="net-room"></div><button onclick="connectRoom(true)">部屋を作る</button><input id="net-code" inputmode="numeric" maxlength="4" placeholder="4桁"><button onclick="connectRoom(false)">参加する</button><div id="net-msg" role="status"></div><button id="net-again" hidden onclick="rematch()">再対戦</button><button id="net-view" hidden onclick="viewBoard()">盤面を見る</button><button id="net-leave" hidden onclick="leaveRoom()">退出する</button></div><div class="panel-section" id="turn-section" style="opacity: 0.5;">
                     <h3>手番の選択（VS CPU用）</h3>
                     <div class="radio-group">
                         <label><input type="radio" name="player-turn" value="p1" checked> 先手 (赤)</label>
@@ -248,7 +250,11 @@
 
         function toggleModeSettings() {
             const mode = document.querySelector('input[name="game-mode"]:checked').value;
-            const opacity = (mode === 'pvp') ? '0.5' : '1';
+            const opacity = (mode === 'cpu') ? '1' : '0.5';
+            document.getElementById('net-panel').hidden=mode!=='net';
+            turnSection.hidden=difficultySection.hidden=mode==='net';
+            document.getElementById('start-btn').hidden=undoBtn.hidden=mode==='net';
+            if(mode==='net'){gameActive=false;statusEl.textContent='部屋を作るか参加してください';}
             turnSection.style.opacity = opacity;
             difficultySection.style.opacity = opacity;
         }
@@ -309,6 +315,7 @@
         }
 
         function startGame() {
+            if(document.querySelector('input[name="game-mode"]:checked').value==='net')return;
             hLines = Array(dotsCount).fill(null).map(() => Array(dotsCount - 1).fill(null));
             vLines = Array(dotsCount - 1).fill(null).map(() => Array(dotsCount).fill(null));
             boxes = Array(dotsCount - 1).fill(null).map(() => Array(dotsCount - 1).fill(null));
@@ -340,7 +347,7 @@
             if (gameMode === 'pvp') {
                 statusEl.textContent = `${pName} の番`;
             } else {
-                statusEl.textContent = (currentTurn === playerRole) ? `あなたの番です` : `CPUの番です`;
+                statusEl.textContent = (currentTurn === playerRole) ? `あなたの番です` : (gameMode==='net'?`相手の番です`:`CPUの番です`);
             }
         }
 
@@ -358,6 +365,7 @@
         }
 
         function updateUndoButtonState() {
+            if(gameMode==='net'){undoBtn.disabled=true;return;}
             if (moveHistory.length > 0 && (gameMode === 'pvp' || currentTurn === playerRole || !gameActive)) {
                 undoBtn.disabled = false;
             } else {
@@ -366,6 +374,7 @@
         }
 
         function handleLineClick(type, x, y) {
+            if(gameMode==='net'){sendMove(type,x,y);return;}
             if (!gameActive) return;
             if (gameMode === 'cpu' && currentTurn !== playerRole) return;
 
@@ -465,15 +474,16 @@
             let p2 = parseInt(score2El.textContent);
 
             if (p1 > p2) {
-                statusEl.textContent = (gameMode === 'pvp') ? '🎉 プレイヤー1 (赤) の勝ち！' : (playerRole === 'p1' ? '🎉 あなたの勝ち！' : '🤖 CPUの勝ち！');
+                statusEl.textContent = (gameMode === 'pvp') ? '🎉 プレイヤー1 (赤) の勝ち！' : (playerRole === 'p1' ? '🎉 あなたの勝ち！' : (gameMode==='net'?'相手の勝ち！':'🤖 CPUの勝ち！'));
             } else if (p2 > p1) {
-                statusEl.textContent = (gameMode === 'pvp') ? '🎉 プレイヤー2 (青) の勝ち！' : (playerRole === 'p2' ? '🎉 あなたの勝ち！' : '🤖 CPUの勝ち！');
+                statusEl.textContent = (gameMode === 'pvp') ? '🎉 プレイヤー2 (青) の勝ち！' : (playerRole === 'p2' ? '🎉 あなたの勝ち！' : (gameMode==='net'?'相手の勝ち！':'🤖 CPUの勝ち！'));
             } else {
                 statusEl.textContent = '🤝 引き分け！';
             }
         }
 
         function undoMove() {
+            if(gameMode==='net')return;
             if (moveHistory.length === 0) return;
             if (!gameActive) gameActive = true;
 
@@ -550,6 +560,7 @@
         }
 
         function cpuMove() {
+            if(gameMode!=='cpu')return;
             if (!gameActive || currentTurn !== cpuRole) return;
 
             let availableLines = [];
@@ -609,6 +620,58 @@
                 executeMove(choice.type, choice.x, choice.y, cpuRole);
             }
         }
+
+
+const firebaseConfig={
+  apiKey:"AIzaSyDo9_mCSYO68B0SFfar9pDyeF6WQlqhGeU",
+  authDomain:"nakahara-math-room.firebaseapp.com",
+  databaseURL:"https://nakahara-math-room-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"nakahara-math-room",
+  storageBucket:"nakahara-math-room.firebasestorage.app",
+  messagingSenderId:"554581999821",
+  appId:"1:554581999821:web:e93fe79643b322517c6984"
+};
+let room=null, busy=false;
+const el=id=>document.getElementById(id);
+const msg=t=>el('net-msg').textContent=t;
+const token=()=>crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now();
+function lockRoom(v){document.querySelectorAll('input[name="game-mode"],#net-panel button:not(#net-leave):not(#net-again):not(#net-view),#net-code').forEach(e=>e.disabled=v);}
+function freshBoard(){hLines=Array.from({length:5},()=>Array(4).fill(null));vLines=Array.from({length:4},()=>Array(5).fill(null));boxes=Array.from({length:4},()=>Array(4).fill(null));moveHistory=[];currentTurn='p1';drawBoard();updateScores();}
+function replay(moves){freshBoard();gameActive=true;for(const m of moves){if(!gameActive||m.turn!==currentTurn||!['horiz','vert'].includes(m.type)||!Number.isInteger(m.x)||!Number.isInteger(m.y))throw Error('invalid move');const a=m.type==='horiz'?hLines:vLines;if(!a[m.y]||m.x<0||m.x>=a[m.y].length||a[m.y][m.x])throw Error('invalid edge');executeMove(m.type,m.x,m.y,m.turn);} }
+async function connectRoom(host){
+ if(room||busy)return;busy=true;lockRoom(true);msg('接続中…');
+ let ref, id=token(), role=host?'p1':'p2', code;
+ try{
+ if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+ const db=firebase.database();
+ if(host){for(let i=0;i<12;i++){code=String(Math.floor(Math.random()*10000)).padStart(4,'0');ref=db.ref('rooms/dots-'+code);const t=await ref.transaction(v=>v===null?{p1:id,round:1,created:Date.now()}:undefined);if(t.committed)break;ref=null;}if(!ref)throw Error('部屋を作れません');}
+ else{code=el('net-code').value.trim();if(!/^\d{4}$/.test(code))throw Error('4桁の番号を入力してください');ref=db.ref('rooms/dots-'+code);const t=await ref.transaction(v=>v&&v.p1&&!v.p2&&!v.started?{...v,p2:id,started:true}:undefined);if(!t.committed)throw Error('部屋がないか対戦中です');}
+ const n={ref,id,role,code,seen:false,connected:false,state:null};room=n;gameMode='net';playerRole=role;gameActive=false;freshBoard();el('net-room').textContent='部屋番号 '+code;el('net-leave').hidden=false;
+ n.conn=db.ref('.info/connected');n.conn.on('value',async snap=>{if(room!==n)return;n.connected=snap.val()===true;if(!n.connected){gameActive=false;msg('通信接続を待っています…');return;}try{await ref.child(role).onDisconnect().remove();if(room===n&&n.state)renderRoom(n,n.state);}catch(e){msg('通信エラー');}});
+ ref.on('value',snap=>{if(room!==n)return;n.state=snap.val();renderRoom(n,n.state);},()=>{gameActive=false;msg('通信権限エラー');});
+ }catch(e){msg(e.message||'通信エラー');lockRoom(false);}finally{busy=false;}
+}
+function renderRoom(n,v){
+ if(!v||v[n.role]!==n.id){gameActive=false;msg('部屋との接続が終了しました');return;}
+ const opp=n.role==='p1'?'p2':'p1';
+ if(!v[opp]){gameActive=false;msg(n.seen||v.started?'相手が退出しました':'相手を待っています…');el('net-again').hidden=true;return;}
+ n.seen=true;
+ try{replay(Object.values(v.moves||{}));}catch(e){gameActive=false;msg('盤面データエラー');return;}
+ n.finished=!gameActive;gameActive=gameActive&&n.connected;
+ el('net-again').hidden=!n.finished;el('net-view').hidden=!n.finished;
+ el('net-again').disabled=!!(v.ready&&v.ready[n.role]);
+ msg(!n.connected?'通信接続を待っています…':n.finished?(el('net-again').disabled?'相手の再対戦を待っています…':'対戦終了'):(n.role==='p1'?'あなたは赤（先手）':'あなたは青（後手）'));
+ if(gameActive)updateStatusText();
+}
+async function sendMove(type,x,y){
+ const n=room;if(!n||busy||!gameActive||!n.connected||currentTurn!==n.role)return;
+ const a=type==='horiz'?hLines:vLines;if(a[y][x])return;
+ const round=n.state.round,index=moveHistory.length;busy=true;
+ try{await n.ref.transaction(v=>{if(!v||!v.p1||!v.p2||v[n.role]!==n.id||v.round!==round||Object.keys(v.moves||{}).length!==index)return;return {...v,moves:{...(v.moves||{}),[String(index).padStart(2,'0')]:{type,x,y,turn:n.role}}};},undefined,false);}catch(e){msg('送信エラー');}finally{busy=false;}
+}
+async function rematch(){const n=room;if(!n||!n.finished||busy)return;busy=true;try{await n.ref.transaction(v=>{if(!v||!v.p1||!v.p2||v.round!==n.state.round||Object.keys(v.moves||{}).length!==40)return;const ready={...(v.ready||{}),[n.role]:true};return ready.p1&&ready.p2?{p1:v.p1,p2:v.p2,started:true,round:v.round+1,created:v.created}:{...v,ready};});}catch(e){msg('再対戦エラー');}finally{busy=false;}}
+function viewBoard(){el('board-wrapper').scrollIntoView({block:'center'});}
+async function leaveRoom(){const n=room;if(!n)return;if(gameActive&&!confirm('対戦を終了しますか？'))return;room=null;gameActive=false;n.ref.off();n.conn.off();try{await n.ref.child(n.role).onDisconnect().cancel();await n.ref.transaction(v=>{if(!v||v[n.role]!==n.id)return;delete v[n.role];return !v.p1&&!v.p2?null:v;});}catch(e){}lockRoom(false);el('net-room').textContent='';['net-again','net-view','net-leave'].forEach(id=>el(id).hidden=true);msg('退出しました');statusEl.textContent='設定を選んで開始';}
 
         drawBoard();
     </script>
