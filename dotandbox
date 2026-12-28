@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>ドットアンドボックス</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #f7f7f7;
+            font-family: sans-serif;
+        }
+        
+        .wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100%;
+            box-sizing: border-box;
+            padding: 20px;
+        }
+
+        h1 { 
+            margin-top: 0;
+            margin-bottom: 20px; 
+            color: #333; 
+        }
+        
+        /* ゲームメインエリア */
+        .game-container {
+            display: flex;
+            flex-direction: row;
+            align-items: center; 
+            gap: 40px;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        #board-wrapper {
+            padding: 25px;
+            background: #e0a96d;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border-radius: 4px;
+        }
+
+        /* * 盤面のコンテナ 
+         * 4マス(76px × 4 = 304px) ＋ 最後のドットの太さ(12px) = ジャスト316px
+         */
+        #board {
+            position: relative;
+            width: 316px;
+            height: 316px;
+        }
+
+        /* 点（ドット） */
+        .dot {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background-color: #333;
+            border-radius: 50%;
+            z-index: 30;
+            pointer-events: none; /* ドットの下にある線をクリックできるようにする */
+        }
+
+        /* 線（ライン）の共通設定 */
+        .line {
+            position: absolute;
+            background-color: rgba(0, 0, 0, 0.08);
+            cursor: pointer;
+            z-index: 20;
+            transition: background-color 0.2s;
+        }
+        .line:hover:not(.filled) {
+            background-color: rgba(0, 0, 0, 0.3);
+        }
+        /* 確定した線 */
+        .line.filled {
+            cursor: default;
+        }
+        .line.filled.p1 { background-color: #d9534f; } /* 赤 */
+        .line.filled.p2 { background-color: #0275d8; } /* 青 */
+
+        /* 横線：マス間隔(76px)そのままの長さ。交差点はドットの下に隠れる */
+        .line.horiz {
+            width: 76px;
+            height: 12px;
+        }
+        /* 縦線：マス間隔(76px)そのままの長さ。交差点はドットの下に隠れる */
+        .line.vert {
+            width: 12px;
+            height: 76px;
+        }
+
+        /* 獲得したマス（ボックス）：線の太さ12pxを除いた64px四方 */
+        .box {
+            position: absolute;
+            width: 64px;
+            height: 64px;
+            z-index: 10;
+            opacity: 0;
+            transition: opacity 0.3s, background-color 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.5rem;
+            color: white;
+        }
+        .box.claimed-p1 { opacity: 0.6; background-color: #d9534f; }
+        .box.claimed-p2 { opacity: 0.6; background-color: #0275d8; }
+
+        /* 右側：コントロールパネル */
+        .control-panel {
+            width: 280px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .panel-section {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            transition: opacity 0.2s;
+        }
+        .panel-section h3 { margin: 0 0 10px 0; font-size: 1rem; color: #555; }
+        .panel-section label { display: block; margin-bottom: 8px; cursor: pointer; }
+        
+        .radio-group {
+            display: flex;
+            gap: 15px;
+        }
+        .radio-group label {
+            margin-bottom: 0;
+        }
+        
+        #status { font-size: 1.3rem; font-weight: bold; color: #222; text-align: center; margin-bottom: 0px; }
+        
+        #score-board {
+            display: flex;
+            justify-content: space-around;
+            font-size: 1.1rem;
+            font-weight: bold;
+            text-align: center;
+            margin: 5px 0;
+        }
+        .score-p1 { color: #d9534f; }
+        .score-p2 { color: #0275d8; }
+
+        .action-btn {
+            padding: 12px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            transition: background 0.2s;
+        }
+        #start-btn { background-color: #28a745; margin-top: 5px; }
+        #start-btn:hover { background-color: #218838; }
+        
+        #undo-btn { background-color: #6c757d; }
+        #undo-btn:hover { background-color: #5a6268; }
+        #undo-btn:disabled { background-color: #cccccc; cursor: not-allowed; box-shadow: none; }
+    </style>
+</head>
+<body>
+
+    <div class="wrapper">
+        <h1>ドットアンドボックス</h1>
+        
+        <div class="game-container">
+            <div id="board-wrapper">
+                <div id="board"></div>
+            </div>
+
+            <div class="control-panel">
+                <div id="status">設定を選んで開始</div>
+                
+                <div id="score-board">
+                    <div class="score-p1">プレイヤー1: <span id="score1">0</span></div>
+                    <div class="score-p2">プレイヤー2: <span id="score2">0</span></div>
+                </div>
+
+                <button id="start-btn" class="action-btn" onclick="startGame()">ゲーム開始</button>
+                <button id="undo-btn" class="action-btn" onclick="undoMove()" disabled>一手戻す</button>
+
+                <div class="panel-section">
+                    <h3>対戦モード</h3>
+                    <div class="radio-group">
+                        <label><input type="radio" name="game-mode" value="pvp" checked onchange="toggleModeSettings()"> 2人対戦</label>
+                        <label><input type="radio" name="game-mode" value="cpu" onchange="toggleModeSettings()"> VS CPU</label>
+                    </div>
+                </div>
+
+                <div class="panel-section" id="turn-section" style="opacity: 0.5;">
+                    <h3>手番の選択（VS CPU用）</h3>
+                    <div class="radio-group">
+                        <label><input type="radio" name="player-turn" value="p1" checked> 先手 (赤)</label>
+                        <label><input type="radio" name="player-turn" value="p2"> 後手 (青)</label>
+                    </div>
+                </div>
+
+                <div class="panel-section" id="difficulty-section" style="opacity: 0.5;">
+                    <h3>CPUの強さ</h3>
+                    <div class="radio-group">
+                        <label><input type="radio" name="cpu-level" value="easy"> 弱</label>
+                        <label><input type="radio" name="cpu-level" value="normal" checked> 普</label>
+                        <label><input type="radio" name="cpu-level" value="hard"> 強</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 4x4マス（ドットは5x5個）
+        const dotsCount = 5;
+        const spacing = 76; // マス1つぶんの間隔(px)
+
+        let hLines = [];
+        let vLines = [];
+        let boxes = [];
+
+        let currentTurn = 'p1';
+        let gameActive = false;
+        let gameMode = 'pvp';
+        let playerRole = 'p1';
+        let cpuRole = 'p2';
+        let cpuLevel = 'normal';
+        let moveHistory = [];
+
+        const boardEl = document.getElementById('board');
+        const statusEl = document.getElementById('status');
+        const turnSection = document.getElementById('turn-section');
+        const difficultySection = document.getElementById('difficulty-section');
+        const undoBtn = document.getElementById('undo-btn');
+        const score1El = document.getElementById('score1');
+        const score2El = document.getElementById('score2');
+
+        function toggleModeSettings() {
+            const mode = document.querySelector('input[name="game-mode"]:checked').value;
+            const opacity = (mode === 'pvp') ? '0.5' : '1';
+            turnSection.style.opacity = opacity;
+            difficultySection.style.opacity = opacity;
+        }
+
+        // 盤面の描画
+        function drawBoard() {
+            boardEl.innerHTML = '';
+
+            // 1. マス（陣地背景）の生成
+            for (let y = 0; y < dotsCount - 1; y++) {
+                for (let x = 0; x < dotsCount - 1; x++) {
+                    const box = document.createElement('div');
+                    box.className = 'box';
+                    // 線の太さ(12px)分だけ内側にオフセットして配置
+                    box.style.left = `${x * spacing + 12}px`;
+                    box.style.top = `${y * spacing + 12}px`;
+                    box.id = `box-${x}-${y}`;
+                    boardEl.appendChild(box);
+                }
+            }
+
+            // 2. 横線の生成
+            for (let y = 0; y < dotsCount; y++) {
+                for (let x = 0; x < dotsCount - 1; x++) {
+                    const line = document.createElement('div');
+                    line.className = 'line horiz';
+                    line.style.left = `${x * spacing}px`;
+                    line.style.top = `${y * spacing}px`;
+                    line.id = `hline-${x}-${y}`;
+                    line.onclick = () => handleLineClick('horiz', x, y);
+                    boardEl.appendChild(line);
+                }
+            }
+
+            // 3. 縦線の生成
+            for (let y = 0; y < dotsCount - 1; y++) {
+                for (let x = 0; x < dotsCount; x++) {
+                    const line = document.createElement('div');
+                    line.className = 'line vert';
+                    line.style.left = `${x * spacing}px`;
+                    line.style.top = `${y * spacing}px`;
+                    line.id = `vline-${x}-${y}`;
+                    line.onclick = () => handleLineClick('vert', x, y);
+                    boardEl.appendChild(line);
+                }
+            }
+
+            // 4. 点（ドット）の生成
+            for (let y = 0; y < dotsCount; y++) {
+                for (let x = 0; x < dotsCount; x++) {
+                    const dot = document.createElement('div');
+                    dot.className = 'dot';
+                    dot.style.left = `${x * spacing}px`;
+                    dot.style.top = `${y * spacing}px`;
+                    boardEl.appendChild(dot);
+                }
+            }
+        }
+
+        function startGame() {
+            hLines = Array(dotsCount).fill(null).map(() => Array(dotsCount - 1).fill(null));
+            vLines = Array(dotsCount - 1).fill(null).map(() => Array(dotsCount).fill(null));
+            boxes = Array(dotsCount - 1).fill(null).map(() => Array(dotsCount - 1).fill(null));
+            moveHistory = [];
+
+            drawBoard();
+            updateScores();
+
+            gameMode = document.querySelector('input[name="game-mode"]:checked').value;
+            playerRole = document.querySelector('input[name="player-turn"]:checked').value;
+            cpuLevel = document.querySelector('input[name="cpu-level"]:checked').value;
+            cpuRole = playerRole === 'p1' ? 'p2' : 'p1';
+
+            currentTurn = 'p1';
+            gameActive = true;
+
+            updateStatusText();
+            updateUndoButtonState();
+
+            if (gameMode === 'cpu' && cpuRole === 'p1') {
+                setTimeout(cpuMove, 500);
+            }
+        }
+
+        function updateStatusText() {
+            if (!gameActive) return;
+            const pName = (currentTurn === 'p1') ? 'プレイヤー1 (赤)' : 'プレイヤー2 (青)';
+            
+            if (gameMode === 'pvp') {
+                statusEl.textContent = `${pName} の番`;
+            } else {
+                statusEl.textContent = (currentTurn === playerRole) ? `あなたの番です` : `CPUの番です`;
+            }
+        }
+
+        function updateScores() {
+            let p1Score = 0;
+            let p2Score = 0;
+            for (let y = 0; y < dotsCount - 1; y++) {
+                for (let x = 0; x < dotsCount - 1; x++) {
+                    if (boxes[y][x] === 'p1') p1Score++;
+                    if (boxes[y][x] === 'p2') p2Score++;
+                }
+            }
+            score1El.textContent = p1Score;
+            score2El.textContent = p2Score;
+        }
+
+        function updateUndoButtonState() {
+            if (moveHistory.length > 0 && (gameMode === 'pvp' || currentTurn === playerRole || !gameActive)) {
+                undoBtn.disabled = false;
+            } else {
+                undoBtn.disabled = true;
+            }
+        }
+
+        function handleLineClick(type, x, y) {
+            if (!gameActive) return;
+            if (gameMode === 'cpu' && currentTurn !== playerRole) return;
+
+            if (type === 'horiz' && hLines[y][x]) return;
+            if (type === 'vert' && vLines[y][x]) return;
+
+            executeMove(type, x, y, currentTurn);
+        }
+
+        function executeMove(type, x, y, turn) {
+            const stateBeforeMove = {
+                type: type, x: x, y: y, turn: turn,
+                claimedBoxes: []
+            };
+
+            if (type === 'horiz') {
+                hLines[y][x] = turn;
+                document.getElementById(`hline-${x}-${y}`).classList.add('filled', turn);
+            } else {
+                vLines[y][x] = turn;
+                document.getElementById(`vline-${x}-${y}`).classList.add('filled', turn);
+            }
+
+            let boxMade = false;
+
+            if (type === 'horiz') {
+                if (y > 0 && checkAndClaimBox(x, y - 1, turn)) {
+                    boxMade = true;
+                    stateBeforeMove.claimedBoxes.push({x: x, y: y - 1});
+                }
+                if (y < dotsCount - 1 && checkAndClaimBox(x, y, turn)) {
+                    boxMade = true;
+                    stateBeforeMove.claimedBoxes.push({x: x, y: y});
+                }
+            } else {
+                if (x > 0 && checkAndClaimBox(x - 1, y, turn)) {
+                    boxMade = true;
+                    stateBeforeMove.claimedBoxes.push({x: x - 1, y: y});
+                }
+                if (x < dotsCount - 1 && checkAndClaimBox(x, y, turn)) {
+                    boxMade = true;
+                    stateBeforeMove.claimedBoxes.push({x: x, y: y});
+                }
+            }
+
+            moveHistory.push(stateBeforeMove);
+            updateScores();
+
+            if (isGameFinished()) {
+                gameActive = false;
+                determineWinner();
+                updateUndoButtonState();
+                return;
+            }
+
+            if (!boxMade) {
+                currentTurn = (turn === 'p1') ? 'p2' : 'p1';
+            }
+
+            updateStatusText();
+            updateUndoButtonState();
+
+            if (gameActive && gameMode === 'cpu' && currentTurn === cpuRole) {
+                setTimeout(cpuMove, 500);
+            }
+        }
+
+        function checkAndClaimBox(bx, by, turn) {
+            if (boxes[by][bx]) return false;
+
+            const top = hLines[by][bx];
+            const bottom = hLines[by + 1][bx];
+            const left = vLines[by][bx];
+            const right = vLines[by][bx + 1];
+
+            if (top && bottom && left && right) {
+                boxes[by][bx] = turn;
+                const boxEl = document.getElementById(`box-${bx}-${by}`);
+                boxEl.classList.add(`claimed-${turn}`);
+                boxEl.textContent = turn === 'p1' ? '1' : '2';
+                return true;
+            }
+            return false;
+        }
+
+        function isGameFinished() {
+            for (let y = 0; y < dotsCount - 1; y++) {
+                for (let x = 0; x < dotsCount - 1; x++) {
+                    if (!boxes[y][x]) return false;
+                }
+            }
+            return true;
+        }
+
+        function determineWinner() {
+            let p1 = parseInt(score1El.textContent);
+            let p2 = parseInt(score2El.textContent);
+
+            if (p1 > p2) {
+                statusEl.textContent = (gameMode === 'pvp') ? '🎉 プレイヤー1 (赤) の勝ち！' : (playerRole === 'p1' ? '🎉 あなたの勝ち！' : '🤖 CPUの勝ち！');
+            } else if (p2 > p1) {
+                statusEl.textContent = (gameMode === 'pvp') ? '🎉 プレイヤー2 (青) の勝ち！' : (playerRole === 'p2' ? '🎉 あなたの勝ち！' : '🤖 CPUの勝ち！');
+            } else {
+                statusEl.textContent = '🤝 引き分け！';
+            }
+        }
+
+        function undoMove() {
+            if (moveHistory.length === 0) return;
+            if (!gameActive) gameActive = true;
+
+            if (gameMode === 'pvp') {
+                performSingleUndo();
+            } else {
+                performSingleUndo();
+                while (moveHistory.length > 0 && currentTurn === cpuRole) {
+                    performSingleUndo();
+                }
+                currentTurn = playerRole;
+            }
+
+            updateScores();
+            updateStatusText();
+            updateUndoButtonState();
+        }
+
+        function performSingleUndo() {
+            const lastMove = moveHistory.pop();
+            if (!lastMove) return;
+
+            if (lastMove.type === 'horiz') {
+                hLines[lastMove.y][lastMove.x] = null;
+                document.getElementById(`hline-${lastMove.x}-${lastMove.y}`).className = 'line horiz';
+            } else {
+                vLines[lastMove.y][lastMove.x] = null;
+                document.getElementById(`vline-${lastMove.x}-${lastMove.y}`).className = 'line vert';
+            }
+
+            lastMove.claimedBoxes.forEach(b => {
+                boxes[b.y][b.x] = null;
+                const boxEl = document.getElementById(`box-${b.x}-${b.y}`);
+                boxEl.className = 'box';
+                boxEl.textContent = '';
+            });
+
+            currentTurn = lastMove.turn;
+        }
+
+        function countBoxLines(bx, by) {
+            if (bx < 0 || bx >= dotsCount - 1 || by < 0 || by >= dotsCount - 1) return -1;
+            let count = 0;
+            if (hLines[by][bx]) count++;
+            if (hLines[by + 1][bx]) count++;
+            if (vLines[by][bx]) count++;
+            if (vLines[by][bx + 1]) count++;
+            return count;
+        }
+
+        function evaluateLine(type, x, y) {
+            let completeBoxes = 0;
+            let createsThreat = false;
+
+            let adjacentBoxes = [];
+            if (type === 'horiz') {
+                if (y > 0) adjacentBoxes.push({bx: x, by: y - 1});
+                if (y < dotsCount - 1) adjacentBoxes.push({bx: x, by: y});
+            } else {
+                if (x > 0) adjacentBoxes.push({bx: x - 1, by: y});
+                if (x < dotsCount - 1) adjacentBoxes.push({bx: x, by: y});
+            }
+
+            adjacentBoxes.forEach(b => {
+                let currentLines = countBoxLines(b.bx, b.by);
+                if (currentLines === 3) {
+                    completeBoxes++;
+                } else if (currentLines === 2) {
+                    createsThreat = true;
+                }
+            });
+
+            return { completeBoxes, createsThreat };
+        }
+
+        function cpuMove() {
+            if (!gameActive || currentTurn !== cpuRole) return;
+
+            let availableLines = [];
+            for (let y = 0; y < dotsCount; y++) {
+                for (let x = 0; x < dotsCount - 1; x++) {
+                    if (!hLines[y][x]) availableLines.push({type: 'horiz', x: x, y: y});
+                }
+            }
+            for (let y = 0; y < dotsCount - 1; y++) {
+                for (let x = 0; x < dotsCount; x++) {
+                    if (!vLines[y][x]) availableLines.push({type: 'vert', x: x, y: y});
+                }
+            }
+
+            if (availableLines.length === 0) return;
+
+            let choice = null;
+
+            if (cpuLevel === 'easy') {
+                choice = availableLines[Math.floor(Math.random() * availableLines.length)];
+            } 
+            else {
+                availableLines.forEach(line => {
+                    const eval = evaluateLine(line.type, line.x, line.y);
+                    line.completeBoxes = eval.completeBoxes;
+                    line.createsThreat = eval.createsThreat;
+                });
+
+                let capturingMoves = availableLines.filter(l => l.completeBoxes > 0);
+                if (capturingMoves.length > 0) {
+                    choice = capturingMoves[Math.floor(Math.random() * capturingMoves.length)];
+                } else {
+                    let safeMoves = availableLines.filter(l => !l.createsThreat);
+                    
+                    if (safeMoves.length > 0) {
+                        choice = safeMoves[Math.floor(Math.random() * safeMoves.length)];
+                    } else {
+                        if (cpuLevel === 'hard') {
+                            availableLines.sort((a, b) => {
+                                let aCount = (a.type === 'horiz') ? 
+                                    ((a.y > 0 && countBoxLines(a.x, a.y-1)===2 ? 1:0) + (a.y < dotsCount-1 && countBoxLines(a.x, a.y)===2 ? 1:0)) :
+                                    ((a.x > 0 && countBoxLines(a.x-1, a.y)===2 ? 1:0) + (a.x < dotsCount-1 && countBoxLines(a.x, a.y)===2 ? 1:0));
+                                let bCount = (b.type === 'horiz') ? 
+                                    ((b.y > 0 && countBoxLines(b.x, b.y-1)===2 ? 1:0) + (b.y < dotsCount-1 && countBoxLines(b.x, b.y)===2 ? 1:0)) :
+                                    ((b.x > 0 && countBoxLines(b.x-1, b.y)===2 ? 1:0) + (b.x < dotsCount-1 && countBoxLines(b.x, b.y)===2 ? 1:0));
+                                return aCount - bCount;
+                            });
+                            choice = availableLines[0];
+                        } else {
+                            choice = availableLines[Math.floor(Math.random() * availableLines.length)];
+                        }
+                    }
+                }
+            }
+
+            if (choice) {
+                executeMove(choice.type, choice.x, choice.y, cpuRole);
+            }
+        }
+
+        drawBoard();
+    </script>
+</body>
+</html>
