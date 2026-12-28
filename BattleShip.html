@@ -463,9 +463,9 @@ function randomShips(){
 function resetGame(mode){
   const pv=(mode==='pvp');
   st={mode:pv?'pvp':'cpu',phase:'setup',myShips:[],cpuShips:pv?[]:randomShips(),pAttacks:[],cAttacks:[],hist:[],pick:null,log:[],vals:{x:'',y:''},field:null,blocked:new Set(),xmarks:[],omarks:[],
-      cpu:{queue:[],exact:new Set()},meReady:false,oppReady:false,pending:null};
+      cpu:{queue:[],exact:new Set()},meReady:false,oppReady:false,pending:null,finished:false,boardViewing:false};
   $('over').classList.remove('active');
-  $('replayRow').style.display='none';rp=null;$('replayView').classList.remove('active');setHeads(false);
+  $('replayRow').style.display='none';$('rpPrev').style.display='';$('rpNext').style.display='';$('rpEnd').textContent='リプレイを終わる';rp=null;$('replayView').classList.remove('active');setHeads(false);
   $('clearBtn').disabled=false;
   $('toStart').style.display=pv?'none':'block';
   $('againBtn').style.display='';$('againBtn').disabled=false;$('againBtn').textContent='もう一度あそぶ';$('homeBtn').style.display='none';
@@ -608,13 +608,14 @@ function cpuTurn(){
 
 /* 終了 */
 function gameOver(win){
-  st.phase='over';updateTurn();renderLeft();renderRight();
+  st.phase='over';st.finished=true;st.pick=null;updateTurn();renderLeft();renderRight();
   const pv=(st.mode==='pvp');
   $('overTitle').textContent=win?'🎉 あなたの勝ち！':(pv?'相手の勝ち…':'CPUの勝ち…');
   $('overTitle').style.color=win?'#e53935':'#0d3b66';
   $('overText').textContent=win?(pv?'相手の5点をすべてヒットさせました！':'CPUの5点をすべてヒットさせました！'):'あなたの5点がすべてヒットされました。もう一度挑戦しよう！';
   $('homeBtn').style.display=pv?'inline-block':'none';
-  $('replayRow').style.display=pv?'none':'block';
+  $('replayRow').style.display='block';
+  $('replayBtn').textContent=pv?'盤面を見る':'リプレイ';
   setTimeout(()=>{if(st.phase==='over')$('over').classList.add('active');},900);
 }
 
@@ -683,7 +684,16 @@ function drawReplay(){
   $('rpNext').disabled=(i===N);
 }
 function startReplay(){
-  if(!st||st.mode!=='cpu'||st.phase!=='over')return;
+  if(!st||st.phase!=='over'||!st.finished)return;
+  if(st.mode==='pvp'){
+    st.boardViewing=true;
+    $('over').classList.remove('active');$('resultView').classList.remove('active');$('replayView').classList.add('active');
+    $('hdL').textContent='相手の盤面（□ = 相手の点）';$('hdR').textContent='自分の盤面（■ = 自分の点）';
+    $('turn').textContent='盤面確認中';$('rpHead').textContent='対戦終了時の盤面';$('rpHead').style.color='#0d3b66';
+    $('rpText').textContent=st.cpuShips.length===NS?'相手の点（点線の四角）と自分の点、攻撃結果を確認できます。':'相手の未発見の点はまだ受信できていません。';
+    $('rpPrev').style.display='none';$('rpNext').style.display='none';$('rpEnd').textContent='結果画面に戻る';
+    renderLeft();renderRight();return;
+  }
   rp={i:0};
   $('over').classList.remove('active');
   $('resultView').classList.remove('active');$('replayView').classList.add('active');
@@ -691,8 +701,9 @@ function startReplay(){
   drawReplay();
 }
 function endReplay(){
-  if(!rp)return;
-  rp=null;
+  if(!rp&&!st.boardViewing)return;
+  st.boardViewing=false;rp=null;
+  $('rpPrev').style.display='';$('rpNext').style.display='';$('rpEnd').textContent='リプレイを終わる';
   $('replayView').classList.remove('active');$('resultView').classList.add('active');
   setHeads(false);
   renderLeft();renderRight();updateTurn();
@@ -798,6 +809,14 @@ function netRecv(m){
     else{$('msg').style.color='#2e7d32';$('msg').textContent='相手は準備OK！';}
   }else if(m.type==='attack')pvpDefend(m);
   else if(m.type==='result')pvpResult(m);
+  else if(m.type==='finalBoard'&&st.finished&&st.phase==='over'){
+    const ships=m.ships;
+    if(!Array.isArray(ships)||ships.length!==NS||!ships.every(okCell)||new Set(ships.map(key)).size!==NS)return;
+    const hits=new Set(st.pAttacks.filter(a=>a.kind==='hit').map(a=>key(a.P)));
+    if([...hits].some(k=>!ships.some(c=>key(c)===k)))return;
+    st.cpuShips=ships.map(c=>({x:c.x,y:c.y,hit:hits.has(key(c))}));
+    renderLeft();if(st.boardViewing)$('rpText').textContent='相手の点（点線の四角）と自分の点、攻撃結果を確認できます。';
+  }
 }
 function pvpReady(){
   st.meReady=true;st.phase='wait';
@@ -836,7 +855,7 @@ function pvpResult(m){
   if(kind==='near')nbrs(P).forEach(c=>{st.omarks.push(c);});
   renderLeft();showResult('あなた',kind,P,Rd);
   flashBanner(kind);
-  if(m.over){gameOver(true);return;}
+  if(m.over){gameOver(true);netSend({type:'finalBoard',ships:st.myShips.map(({x,y})=>({x,y}))});return;}
   if(kind==='hit'){
     st.phase='player';updateTurn();
     const msg=$('msg');msg.style.color='#2e7d32';msg.textContent='ヒット！ 続けてアタックできます。';
