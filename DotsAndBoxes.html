@@ -645,7 +645,7 @@ async function connectRoom(host){
  if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
  const db=firebase.database();
  if(host){for(let i=0;i<12;i++){code=String(Math.floor(Math.random()*10000)).padStart(4,'0');ref=db.ref('rooms/dots-'+code);const t=await ref.transaction(v=>v===null?{p1:id,round:1,created:Date.now()}:undefined);if(t.committed)break;ref=null;}if(!ref)throw Error('部屋を作れません');}
- else{code=el('net-code').value.trim();if(!/^\d{4}$/.test(code))throw Error('4桁の番号を入力してください');ref=db.ref('rooms/dots-'+code);const t=await ref.transaction(v=>v&&v.p1&&!v.p2&&!v.started?{...v,p2:id,started:true}:undefined);if(!t.committed)throw Error('部屋がないか対戦中です');}
+ else{code=el('net-code').value.trim();if(!/^\d{4}$/.test(code))throw Error('4桁の番号を入力してください');ref=db.ref('rooms/dots-'+code);await ref.once('value');const t=await ref.transaction(v=>v&&v.p1&&!v.p2&&!v.started?{...v,p2:id,started:true}:undefined);if(!t.committed)throw Error('部屋がないか対戦中です');}
  const n={ref,id,role,code,seen:false,connected:false,state:null};room=n;gameMode='net';playerRole=role;gameActive=false;freshBoard();el('net-room').textContent='部屋番号 '+code;el('net-leave').hidden=false;
  n.conn=db.ref('.info/connected');n.conn.on('value',async snap=>{if(room!==n)return;n.connected=snap.val()===true;if(!n.connected){gameActive=false;msg('通信接続を待っています…');return;}try{await ref.child(role).onDisconnect().remove();if(room===n&&n.state)renderRoom(n,n.state);}catch(e){msg('通信エラー');}});
  ref.on('value',snap=>{if(room!==n)return;n.state=snap.val();renderRoom(n,n.state);},()=>{gameActive=false;msg('通信権限エラー');});
