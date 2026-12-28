@@ -656,7 +656,7 @@ function renderRoom(n,v){
  const opp=n.role==='p1'?'p2':'p1';
  if(!v[opp]){gameActive=false;msg(n.seen||v.started?'相手が退出しました':'相手を待っています…');el('net-again').hidden=true;return;}
  n.seen=true;
- try{replay(Object.values(v.moves||{}));}catch(e){gameActive=false;msg('盤面データエラー');return;}
+ try{replay(Object.entries(v.moves||{}).sort(([a],[b])=>Number(a)-Number(b)).map(([,move])=>move));}catch(e){gameActive=false;msg('盤面データエラー：'+e.message);return;}
  n.finished=!gameActive;gameActive=gameActive&&n.connected;
  el('net-again').hidden=!n.finished;el('net-view').hidden=!n.finished;
  el('net-again').disabled=!!(v.ready&&v.ready[n.role]);
