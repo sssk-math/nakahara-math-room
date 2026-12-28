@@ -298,7 +298,7 @@ let st={};
 let rp=null;
 
 /* ---------- 画面の拡縮（小さい画面のみ縮小） ---------- */
-function fit(){const s=Math.min(window.innerWidth/960,window.innerHeight/640,1);$('app').style.setProperty('--s',s);}
+function fit(){const s=Math.min(window.innerWidth/960,window.innerHeight/640);$('app').style.setProperty('--s',s);}
 window.addEventListener('resize',fit);fit();
 /* 長押しメニュー・文字選択を禁止 */
 document.addEventListener('contextmenu',e=>e.preventDefault());
